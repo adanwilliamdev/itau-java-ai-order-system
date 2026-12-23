@@ -6,12 +6,12 @@ import com.itau.order.enums.StatusPedido;
 public class EntregueState implements StatePedido {
     @Override
     public void proximoEstado(Pedido pedido) {
-        System.out.println("⛔ Pedido já foi entregue");
+        throw new IllegalStateException("Pedido já foi entregue");
     }
 
     @Override
     public void cancelar(Pedido pedido) {
-        System.out.println("⛔ Não é possível cancelar pedido entregue");
+        throw new IllegalStateException("Não é possível cancelar pedido entregue");
     }
 
     @Override
