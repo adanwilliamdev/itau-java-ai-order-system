@@ -17,32 +17,19 @@ public class PedidoController {
 
     @PostMapping
     public ResponseEntity<Pedido> criarPedido(@RequestBody Pedido pedido) {
-        try {
-            Pedido novoPedido = pedidoService.criarPedido(pedido);
-            return ResponseEntity.ok(novoPedido);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().build();
-        }
+        return ResponseEntity.ok(pedidoService.criarPedido(pedido));
     }
 
     @PutMapping("/{id}/proximo-estado")
     public ResponseEntity<Void> proximoEstado(@PathVariable Long id) {
-        try {
-            pedidoService.atualizarEstadoPedido(id);
-            return ResponseEntity.ok().build();
-        } catch (Exception e) {
-            return ResponseEntity.notFound().build();
-        }
+        pedidoService.atualizarEstadoPedido(id);
+        return ResponseEntity.ok().build();
     }
 
     @PutMapping("/{id}/cancelar")
     public ResponseEntity<Void> cancelarPedido(@PathVariable Long id) {
-        try {
-            pedidoService.cancelarPedido(id);
-            return ResponseEntity.ok().build();
-        } catch (Exception e) {
-            return ResponseEntity.notFound().build();
-        }
+        pedidoService.cancelarPedido(id);
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping
