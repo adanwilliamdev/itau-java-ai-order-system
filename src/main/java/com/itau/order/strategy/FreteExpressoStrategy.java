@@ -15,6 +15,7 @@ public class FreteExpressoStrategy implements CalculoFreteStrategy {
         double distancia = 15.0;
         
         double valor = (pesoTotal * 2.0) + (distancia * 0.5) + 15.0;
+        valor = Math.min(valor, 100.0); // teto do frete
         System.out.println("📦 Frete Expresso: R$ " + String.format("%.2f", valor));
         return valor;
     }
