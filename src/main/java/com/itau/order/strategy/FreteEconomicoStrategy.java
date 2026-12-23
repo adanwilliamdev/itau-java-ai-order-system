@@ -13,6 +13,7 @@ public class FreteEconomicoStrategy implements CalculoFreteStrategy {
         double distancia = 15.0;
         
         double valor = (pesoTotal * 1.0) + (distancia * 0.3);
+        valor = Math.min(valor, 50.0); // teto do frete
         System.out.println("📦 Frete Econômico: R$ " + String.format("%.2f", valor));
         return valor;
     }
