@@ -12,7 +12,7 @@ public class EnviadoState implements StatePedido {
 
     @Override
     public void cancelar(Pedido pedido) {
-        System.out.println("⛔ Não é possível cancelar pedido já enviado");
+        throw new IllegalStateException("Não é possível cancelar pedido já enviado");
     }
 
     @Override
