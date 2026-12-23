@@ -8,6 +8,14 @@ import java.util.Map;
 public class PagamentoService {
     private Map<Long, Double> creditoClientes = new HashMap<>();
 
+    public double consultarCredito(Long clienteId) {
+        return creditoClientes.getOrDefault(clienteId, 0.0);
+    }
+
+    public void estornar(Long clienteId, Double valor) {
+        creditoClientes.merge(clienteId, valor, Double::sum);
+    }
+
     public PagamentoService() {
         creditoClientes.put(1L, 10000.0);
         creditoClientes.put(2L, 500.0);
