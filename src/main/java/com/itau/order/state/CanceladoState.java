@@ -6,12 +6,12 @@ import com.itau.order.enums.StatusPedido;
 public class CanceladoState implements StatePedido {
     @Override
     public void proximoEstado(Pedido pedido) {
-        System.out.println("⛔ Pedido cancelado não pode mudar de estado");
+        throw new IllegalStateException("Pedido cancelado não pode mudar de estado");
     }
 
     @Override
     public void cancelar(Pedido pedido) {
-        System.out.println("⛔ Pedido já está cancelado");
+        throw new IllegalStateException("Pedido já está cancelado");
     }
 
     @Override
