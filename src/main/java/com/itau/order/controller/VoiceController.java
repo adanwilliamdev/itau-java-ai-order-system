@@ -16,6 +16,9 @@ public class VoiceController {
     @Autowired
     private PedidoService pedidoService;
 
+    @Autowired
+    private com.itau.order.service.PagamentoService pagamentoService;
+
     @PostMapping("/processar")
     public ResponseEntity<?> processarComandoVoz(
             @RequestParam("audio") MultipartFile audio,
@@ -33,20 +36,18 @@ public class VoiceController {
             
             // Simular processamento baseado no nome do arquivo
             String comando = comandoSimulado.toUpperCase();
-            if (comando.contains("PEDIDO") || comando.contains("CRIAR")) {
-                resultado.put("intencao", "CRIAR_PEDIDO");
-                resultado.put("mensagem", "Comando de criação de pedido recebido!");
-                resultado.put("acao", "PEDIDO_SIMULADO");
-            } else if (comando.contains("SALDO") || comando.contains("CONSULTAR")) {
-                resultado.put("intencao", "CONSULTAR_SALDO");
-                resultado.put("mensagem", "Saldo consultado: R$ 1.500,00");
-                resultado.put("saldo", 1500.00);
-                resultado.put("acao", "SALDO_CONSULTADO");
-            } else if (comando.contains("LISTAR") || comando.contains("PEDIDOS")) {
+            if (comando.contains("LISTAR") || comando.contains("PEDIDOS")) {
                 resultado.put("intencao", "LISTAR_PEDIDOS");
-                resultado.put("mensagem", "Listando pedidos...");
                 resultado.put("pedidos", pedidoService.listarPedidos());
                 resultado.put("acao", "PEDIDOS_LISTADOS");
+            } else if (comando.contains("SALDO") || comando.contains("CONSULTAR")) {
+                resultado.put("intencao", "CONSULTAR_SALDO");
+                resultado.put("saldo", pagamentoService.consultarCredito(clienteId));
+                resultado.put("acao", "SALDO_CONSULTADO");
+            } else if (comando.contains("PEDIDO") || comando.contains("CRIAR")) {
+                resultado.put("intencao", "CRIAR_PEDIDO");
+                resultado.put("mensagem", "Intenção reconhecida (simulação: nenhum pedido é criado)");
+                resultado.put("acao", "PEDIDO_SIMULADO");
             } else if (comando.contains("AJUDA")) {
                 resultado.put("intencao", "AJUDA");
                 resultado.put("mensagem", "Comandos disponíveis: CRIAR_PEDIDO, CONSULTAR_SALDO, LISTAR_PEDIDOS");
