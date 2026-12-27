@@ -1,9 +1,8 @@
 package com.itau.order.controller;
 
-import com.itau.order.model.Pedido;
+import com.itau.order.dto.Dtos.*;
+import com.itau.order.enums.StatusPedido;
 import com.itau.order.service.PedidoService;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -11,38 +10,45 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/pedidos")
 public class PedidoController {
+    private final PedidoService service;
 
-    @Autowired
-    private PedidoService pedidoService;
+    public PedidoController(PedidoService service) {
+        this.service = service;
+    }
 
     @PostMapping
-    public ResponseEntity<Pedido> criarPedido(@RequestBody Pedido pedido) {
-        return ResponseEntity.ok(pedidoService.criarPedido(pedido));
+    public PedidoView criar(@RequestBody NovoPedido novo) {
+        return PedidoView.de(service.criar(novo));
     }
 
-    @PutMapping("/{id}/proximo-estado")
-    public ResponseEntity<Void> proximoEstado(@PathVariable Long id) {
-        pedidoService.atualizarEstadoPedido(id);
-        return ResponseEntity.ok().build();
-    }
-
-    @PutMapping("/{id}/cancelar")
-    public ResponseEntity<Void> cancelarPedido(@PathVariable Long id) {
-        pedidoService.cancelarPedido(id);
-        return ResponseEntity.ok().build();
+    @PostMapping("/simular")
+    public Orcamento simular(@RequestBody NovoPedido novo) {
+        return service.simular(novo);
     }
 
     @GetMapping
-    public ResponseEntity<List<Pedido>> listarPedidos() {
-        return ResponseEntity.ok(pedidoService.listarPedidos());
+    public List<PedidoView> listar(@RequestParam(name = "status", required = false) StatusPedido status,
+                                   @RequestParam(name = "clienteId", required = false) Long clienteId) {
+        return service.listar(status, clienteId).stream().map(PedidoView::de).toList();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Pedido> buscarPedido(@PathVariable Long id) {
-        Pedido pedido = pedidoService.buscarPedido(id);
-        if (pedido != null) {
-            return ResponseEntity.ok(pedido);
-        }
-        return ResponseEntity.notFound().build();
+    public PedidoView buscar(@PathVariable("id") Long id) {
+        return PedidoView.de(service.buscar(id));
+    }
+
+    @GetMapping("/{id}/historico")
+    public List<EventoView> historico(@PathVariable("id") Long id) {
+        return service.historico(id).stream().map(EventoView::de).toList();
+    }
+
+    @PutMapping("/{id}/proximo-estado")
+    public PedidoView avancar(@PathVariable("id") Long id) {
+        return PedidoView.de(service.avancar(id));
+    }
+
+    @PutMapping("/{id}/cancelar")
+    public PedidoView cancelar(@PathVariable("id") Long id) {
+        return PedidoView.de(service.cancelar(id));
     }
 }
