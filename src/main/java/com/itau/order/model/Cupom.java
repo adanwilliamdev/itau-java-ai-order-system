@@ -3,6 +3,8 @@ package com.itau.order.model;
 import java.math.BigDecimal;
 import com.itau.order.enums.TipoCupom;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 public class Cupom {
@@ -14,6 +16,7 @@ public class Cupom {
     private String codigo;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     private TipoCupom tipo;
 
     @Column(precision = 12, scale = 2)
