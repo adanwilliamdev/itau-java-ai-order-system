@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Central de Pedidos</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235b4bdb'/%3E%3Cpath d='M8 11l8-4 8 4v10l-8 4-8-4z M8 11l8 4 8-4 M16 15v10' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <aside>
+    <div class="marca"><span></span> Central de Pedidos</div>
+    <nav>
+      <a href="#painel">Painel</a>
+      <a href="#pedidos">Pedidos</a>
+      <a href="#novo">Novo pedido</a>
+      <a href="#produtos">Produtos</a>
+      <a href="#clientes">Clientes</a>
+      <a href="#cupons">Cupons</a>
+      <a href="#notificacoes">Notificações</a>
+      <a href="#assistente">Assistente</a>
+    </nav>
+    <div class="rodape">
+      <button type="button" id="tema" class="sec">Alternar tema</button>
+      <a href="/swagger-ui.html">Documentação da API</a>
+    </div>
+  </aside>
+  <main id="tela" aria-live="polite"></main>
+  <dialog id="modal"></dialog>
+  <div id="aviso" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
