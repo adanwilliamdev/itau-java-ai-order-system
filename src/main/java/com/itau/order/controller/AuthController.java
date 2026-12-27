@@ -2,6 +2,9 @@ package com.itau.order.controller;
 
 import com.itau.order.dto.Dtos.*;
 import com.itau.order.service.UsuarioService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -16,8 +19,24 @@ public class AuthController {
     }
 
     @PostMapping("/auth/login")
-    public Sessao entrar(@RequestBody Login dados) {
-        return service.entrar(dados);
+    public Sessao entrar(@RequestBody Login dados, HttpServletRequest pedido) {
+        return service.entrar(dados, pedido.getRemoteAddr());
+    }
+
+    @PostMapping("/auth/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sair(Authentication quem) {
+        service.sair(quem.getName());
+    }
+
+    @PutMapping("/auth/senha")
+    public Sessao trocarSenha(@RequestBody TrocaSenha dados, Authentication quem) {
+        return service.trocarSenha(quem.getName(), dados);
+    }
+
+    @PutMapping("/usuarios/{id}/ativo")
+    public UsuarioView definirAtivo(@PathVariable("id") Long id, @RequestBody Situacao dados, Authentication quem) {
+        return UsuarioView.de(service.definirAtivo(id, dados.ativo(), quem.getName()));
     }
 
     @GetMapping("/usuarios")
