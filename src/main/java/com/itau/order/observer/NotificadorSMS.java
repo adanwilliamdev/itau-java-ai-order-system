@@ -1,20 +1,17 @@
 package com.itau.order.observer;
 
-import com.itau.order.model.Pedido;
+import com.itau.order.model.Cliente;
 import org.springframework.stereotype.Component;
 
 @Component
 public class NotificadorSMS implements ObservadorPedido {
     @Override
-    public void notificar(Pedido pedido, String evento) {
-        System.out.println("📱 [SMS] Para: " + pedido.getCliente().getTelefone());
-        System.out.println("   Pedido #" + pedido.getId() + " - " + evento);
-        System.out.println("   Status: " + pedido.getStatus().getDescricao());
-        System.out.println("---");
+    public String getTipo() {
+        return "SMS";
     }
 
     @Override
-    public String getTipo() {
-        return "SMS";
+    public String destino(Cliente cliente) {
+        return cliente.getTelefone();
     }
 }
