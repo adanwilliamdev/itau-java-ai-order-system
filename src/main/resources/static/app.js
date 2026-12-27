@@ -452,6 +452,12 @@ async function assistente() {
 async function usuarios() {
   const lista = await api('/usuarios');
   const perfis = { OPERADOR: 'Operador', ADMIN: 'Administrador' };
+  const alternar = async (u) => {
+    if (u.ativo && !confirm(`Desativar ${u.login}? O acesso é cortado na hora.`)) return;
+    const mudou = await tentar(() => api(`/usuarios/${u.id}/ativo`, 'PUT', { ativo: !u.ativo }),
+      u.ativo ? 'Usuário desativado' : 'Usuário reativado');
+    if (mudou) desenhar();
+  };
   const criar = () => formulario('Novo usuário', [
     ['login', 'Login', { required: true, pattern: '[A-Za-z0-9._\\-]{3,40}', autocomplete: 'off' }],
     ['senha', 'Senha (mínimo 8)', { type: 'password', required: true, minlength: 8, autocomplete: 'new-password' }],
@@ -460,7 +466,11 @@ async function usuarios() {
   return [
     topo('Usuários', 'Operadores cuidam dos pedidos; administradores também mudam cadastros',
       h('button', { onclick: criar }, 'Novo usuário')),
-    cartao(null, tabela(['Login', 'Perfil'], lista.map((u) => [u.login, perfis[u.papel]]))),
+    cartao(null, tabela(['Login', 'Perfil', 'Situação', ''], lista.map((u) => [
+      u.login, perfis[u.papel], u.ativo ? 'Ativo' : 'Desativado',
+      u.login !== sessao.login && h('button', { class: u.ativo ? 'perigo' : 'sec', onclick: () => alternar(u) },
+        u.ativo ? 'Desativar' : 'Reativar'),
+    ]))),
   ];
 }
 
@@ -495,6 +505,19 @@ let salvo;
 try { salvo = localStorage.getItem('tema'); } catch { /* armazenamento bloqueado */ }
 tema(salvo || (matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro'));
 $('#tema').onclick = () => tema(document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro');
-$('#sair').onclick = sair;
+$('#senha').onclick = () => formulario('Trocar senha', [
+  ['senhaAtual', 'Senha atual', { type: 'password', required: true, autocomplete: 'current-password' }],
+  ['novaSenha', 'Nova senha (mínimo 8)', { type: 'password', required: true, minlength: 8, autocomplete: 'new-password' }],
+  ['confirmacao', 'Repita a nova senha', { type: 'password', required: true, autocomplete: 'new-password' }],
+], async ({ confirmacao, ...d }) => {
+  if (confirmacao !== d.novaSenha) throw new Error('As senhas novas não são iguais');
+  guardarSessao(await api('/auth/senha', 'PUT', d));
+});
+$('#sair').onclick = async () => {
+  // Invalida o token no servidor; se não der para falar com ele, sai só deste navegador
+  const r = await chamar('/auth/logout', 'POST').catch(() => null);
+  sair();
+  if (!r || (!r.ok && r.status !== 401)) avisar('Saiu deste navegador, mas o servidor não confirmou.', true);
+};
 addEventListener('hashchange', () => { modal.close(); desenhar(); });
 desenhar();
