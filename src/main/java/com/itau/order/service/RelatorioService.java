@@ -2,10 +2,13 @@ package com.itau.order.service;
 
 import com.itau.order.dto.Dtos.*;
 import com.itau.order.enums.StatusPedido;
-import com.itau.order.model.Pedido;
+import com.itau.order.repository.PedidoRepository;
+import com.itau.order.repository.ProdutoRepository;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.PrintWriter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -17,63 +20,64 @@ public class RelatorioService {
     private static final Set<StatusPedido> FATURADOS =
             EnumSet.of(StatusPedido.PAGO, StatusPedido.ENVIADO, StatusPedido.ENTREGUE);
 
-    private final PedidoService pedidos;
-    private final CatalogoService catalogo;
+    private final PedidoRepository pedidos;
+    private final ProdutoRepository produtos;
 
-    public RelatorioService(PedidoService pedidos, CatalogoService catalogo) {
+    public RelatorioService(PedidoRepository pedidos, ProdutoRepository produtos) {
         this.pedidos = pedidos;
-        this.catalogo = catalogo;
+        this.produtos = produtos;
     }
 
     public Dashboard dashboard() {
-        var todos = pedidos.listar(null, null);
-        var faturados = todos.stream().filter(p -> FATURADOS.contains(p.getStatus())).toList();
-        var receita = soma(faturados);
-        var ticket = faturados.isEmpty() ? BigDecimal.ZERO
-                : receita.divide(BigDecimal.valueOf(faturados.size()), 2, RoundingMode.HALF_UP);
-
         var porStatus = new EnumMap<StatusPedido, Long>(StatusPedido.class);
         for (var s : StatusPedido.values()) {
-            porStatus.put(s, todos.stream().filter(p -> p.getStatus() == s).count());
+            porStatus.put(s, 0L);
         }
-
-        var dias = new ArrayList<Dia>();
-        for (int i = 6; i >= 0; i--) {
-            var data = LocalDate.now().minusDays(i);
-            var doDia = faturados.stream().filter(p -> p.getDataCriacao().toLocalDate().equals(data)).toList();
-            dias.add(new Dia(data.toString(), soma(doDia), doDia.size()));
+        long total = 0;
+        long faturados = 0;
+        var receita = BigDecimal.ZERO;
+        for (var linha : pedidos.totaisPorStatus()) {
+            var status = (StatusPedido) linha[0];
+            long quantidade = (Long) linha[1];
+            porStatus.put(status, quantidade);
+            total += quantidade;
+            if (FATURADOS.contains(status)) {
+                faturados += quantidade;
+                receita = receita.add((BigDecimal) linha[2]);
+            }
         }
+        var ticket = faturados == 0 ? BigDecimal.ZERO
+                : receita.divide(BigDecimal.valueOf(faturados), 2, RoundingMode.HALF_UP);
 
-        var unidades = new HashMap<String, Long>();
-        faturados.forEach(p -> p.getItens().forEach(
-                i -> unidades.merge(i.getNomeProduto(), (long) i.getQuantidade(), Long::sum)));
-        var maisVendidos = unidades.entrySet().stream()
-                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
-                .limit(5)
-                .map(e -> new MaisVendido(e.getKey(), e.getValue()))
+        var inicio = LocalDate.now().minusDays(6);
+        var porDia = new HashMap<LocalDate, Dia>();
+        for (var linha : pedidos.totaisPorDia(FATURADOS, inicio.atStartOfDay())) {
+            var data = (LocalDate) linha[0];
+            porDia.put(data, new Dia(data.toString(), (BigDecimal) linha[2], (Long) linha[1]));
+        }
+        var dias = inicio.datesUntil(inicio.plusDays(7))
+                .map(d -> porDia.getOrDefault(d, new Dia(d.toString(), BigDecimal.ZERO, 0)))
                 .toList();
 
-        var baixo = catalogo.produtos().stream()
-                .filter(p -> p.isAtivo() && p.getEstoque() <= 5)
+        var maisVendidos = pedidos.maisVendidos(FATURADOS, PageRequest.of(0, 5)).stream()
+                .map(l -> new MaisVendido((String) l[0], ((Number) l[1]).longValue()))
+                .toList();
+
+        var baixo = produtos.findByAtivoTrueAndEstoqueLessThanEqualOrderById(5).stream()
                 .map(ProdutoView::de)
                 .toList();
 
-        return new Dashboard(receita, todos.size(), ticket, porStatus.get(StatusPedido.PENDENTE),
+        return new Dashboard(receita, total, ticket, porStatus.get(StatusPedido.PENDENTE),
                 porStatus, dias, maisVendidos, baixo);
     }
 
-    public String csv() {
-        var sb = new StringBuilder("id;data;cliente;status;frete;cupom;total\n");
-        for (var p : pedidos.listar(null, null)) {
-            sb.append(p.getId()).append(';')
-              .append(p.getDataCriacao()).append(';')
-              .append(celula(p.getCliente().getNome())).append(';')
-              .append(p.getStatus()).append(';')
-              .append(p.getTipoFrete()).append(';')
-              .append(celula(p.getCupom())).append(';')
-              .append(p.getValorTotal()).append('\n');
+    /** Escreve linha a linha, sem montar o arquivo inteiro na memória. */
+    public void csv(PrintWriter saida) {
+        saida.write("\uFEFFid;data;cliente;status;frete;cupom;total\n");
+        try (var linhas = pedidos.linhasDoCsv()) {
+            linhas.forEach(l -> saida.write(l[0] + ";" + l[1] + ";" + celula((String) l[2]) + ";" + l[3] + ";"
+                    + l[4] + ";" + celula((String) l[5]) + ";" + l[6] + "\n"));
         }
-        return sb.toString();
     }
 
     /** Evita que a planilha interprete texto do usuário como fórmula (CSV injection). */
@@ -86,9 +90,5 @@ public class RelatorioService {
             limpo = "'" + limpo;
         }
         return '"' + limpo + '"';
-    }
-
-    private static BigDecimal soma(List<Pedido> lista) {
-        return lista.stream().map(Pedido::getValorTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }
