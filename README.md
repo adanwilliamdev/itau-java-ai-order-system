@@ -27,7 +27,7 @@ Os prints são gerados pelo workflow `Prints do README`, com a aplicação rodan
 - Fluxo `PENDENTE → PAGO → ENVIADO → ENTREGUE`, com cancelamento, estorno e histórico
 - Cadastro de produtos (com reposição) e de clientes (com recarga de crédito)
 - Notificações simuladas por e-mail, SMS e push
-- Assistente por regras (texto ou voz do navegador)
+- Assistente com IA local (Spring AI + Ollama) que consulta pedidos, estoque e saldo; sem IA, responde por regras
 - Exportação CSV, tema claro/escuro e layout para celular
 
 ## Como executar
@@ -45,6 +45,23 @@ cp .env.example .env    # troque os três valores
 docker compose up --build
 ```
 O compose usa o perfil `prod`: sem dados de exemplo e sem Swagger. Veja as opções em `.env.example`.
+
+**Com o assistente de IA:**
+
+Local: instale o [Ollama](https://ollama.com/download) e rode:
+```bash
+ollama pull qwen2.5:7b
+IA_PROVEDOR=ollama mvn spring-boot:run -Dspring-boot.run.profiles=demo
+```
+No PowerShell: `$env:IA_PROVEDOR="ollama"` antes do `mvn`.
+
+No Docker:
+```bash
+docker compose -f docker-compose.yml -f docker-compose.ia.yml up -d --build
+```
+
+O modelo só tem ferramentas de leitura. E-mail, telefone e observações não são enviados pelas ferramentas.
+Se o Ollama estiver fora do ar, o assistente volta para as regras.
 
 **Com HTTPS (servidor com domínio):**
 ```bash
