@@ -83,5 +83,13 @@ dialog::backdrop { background: #0a0a12aa; }
   body { display: block; }
   aside { width: auto; height: auto; position: static; gap: 12px; padding: 14px; }
   nav { flex-direction: row; overflow-x: auto; white-space: nowrap; }
-  .rodape { display: none; }
+  .rodape { flex-direction: row; margin: 0; align-items: center; flex-wrap: wrap; }
+  .rodape a { display: none; }
 }
+[hidden] { display: none !important; }
+body.deslogado aside { display: none; }
+body.deslogado main { display: grid; place-items: center; min-height: 100vh; }
+.login { width: min(380px, 100%); padding: 28px; }
+.login h1 + .sub { margin-bottom: 18px; }
+.login button { width: 100%; }
+.paginas { justify-content: center; margin-top: 14px; }
