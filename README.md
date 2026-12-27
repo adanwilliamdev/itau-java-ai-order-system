@@ -1,47 +1,56 @@
-# Sistema de Processamento de Pedidos
+# Central de Pedidos
 
-API REST em Java 17 e Spring Boot 3.2 para estudo de padrões de projeto (desafio DIO / Itaú Java AI).
+Sistema de pedidos em Java 17 e Spring Boot 3.2 com painel web, criado para estudar padrões de projeto
+(desafio DIO / Itaú Java AI). Projeto de estudo, sem vínculo oficial com o banco.
 
-## Padrões
-- **State:** `PENDENTE → PAGO → ENVIADO → ENTREGUE`; cancelamento só em PENDENTE ou PAGO.
-- **Strategy:** frete expresso (teto R$ 100), econômico (teto R$ 50) ou retirada na loja (grátis).
-- **Chain of Responsibility:** estoque → pagamento → frete.
-- **Observer:** notificações simuladas no console (e-mail e SMS ativos).
+## Funcionalidades
+- Painel com receita, ticket médio, gráfico de 7 dias, mais vendidos e estoque baixo
+- Carrinho com preço calculado no servidor, frete e cupons
+- Fluxo `PENDENTE → PAGO → ENVIADO → ENTREGUE`, com cancelamento, estorno e histórico
+- Cadastro de produtos (com reposição) e de clientes (com recarga de crédito)
+- Notificações simuladas por e-mail, SMS e push
+- Assistente por regras (texto ou voz do navegador)
+- Exportação CSV, tema claro/escuro e layout para celular
 
 ## Como executar
-Requer JDK 17+ e Maven.
-
 ```bash
 mvn test
-mvn spring-boot:run
+mvn spring-boot:run     # http://localhost:8080
+# ou
+docker compose up --build
 ```
+Os dados ficam em `./data` (no Docker, em um volume). Para zerar, apague a pasta.
 
-- Swagger: http://localhost:8080/swagger-ui.html
-- Console H2: http://localhost:8080/h2-console
+- Swagger: `/swagger-ui.html`
+- Console H2: `H2_CONSOLE=true mvn spring-boot:run`, depois `/h2-console` (URL `jdbc:h2:file:./data/orderdb`, usuário `sa`)
 
-Ao iniciar, um pedido de demonstração é criado para o cliente 1.
+Cupons de exemplo: `BEMVINDO10`, `MENOS50`, `FRETEGRATIS`.
 
-## Endpoints
-| Método | Rota | Ação |
-|---|---|---|
-| POST | `/api/pedidos` | Criar |
-| GET | `/api/pedidos` e `/api/pedidos/{id}` | Consultar |
-| PUT | `/api/pedidos/{id}/proximo-estado` | Avançar estado |
-| PUT | `/api/pedidos/{id}/cancelar` | Cancelar, com estorno e devolução ao estoque |
-| POST | `/api/voz/processar` | Comando simulado (`audio`, `clienteId`) |
-| GET | `/api/voz/status` | Status |
+## Padrões de projeto
+| Padrão | Onde |
+|---|---|
+| State | `state/`: transições permitidas em cada status |
+| Strategy | `strategy/`: um cálculo por tipo de frete |
+| Chain of Responsibility | `chain/`: estoque → pagamento → frete |
+| Observer | `observer/`: um canal de notificação por classe |
 
-```bash
-curl -X POST http://localhost:8080/api/pedidos -H "Content-Type: application/json" \
-  -d '{"cliente":{"id":1},"tipoFrete":"EXPRESSO","itens":[{"produtoId":2,"quantidade":2}]}'
-```
+## API
+| Método | Rota |
+|---|---|
+| GET, POST | `/api/pedidos` (filtros `status`, `clienteId`) |
+| POST | `/api/pedidos/simular` |
+| GET | `/api/pedidos/{id}`, `/api/pedidos/{id}/historico` |
+| PUT | `/api/pedidos/{id}/proximo-estado`, `/api/pedidos/{id}/cancelar` |
+| GET, POST, PUT | `/api/produtos`, `/api/clientes` |
+| POST | `/api/produtos/{id}/repor`, `/api/clientes/{id}/credito` |
+| GET, POST | `/api/cupons` |
+| GET | `/api/dashboard`, `/api/notificacoes`, `/api/relatorios/pedidos.csv` |
+| POST | `/api/assistente` |
 
-Nome e preço vêm do catálogo. Erros: 400 (dados ou regra), 404 (não encontrado), 409 (transição inválida).
+## Mudanças da versão 2.0
+- O crédito é debitado no pagamento, não na criação do pedido
+- `/api/voz` (comando pelo nome do arquivo) foi substituído por `/api/assistente`
 
-## Limitações
-- A "voz" é **simulada**: o comando é o nome do arquivo (ex.: `listar_pedidos.wav`). Não há IA integrada.
-- Dados ficam em memória; o H2 está configurado, mas ainda não é usado.
-- Sem autenticação: não use em produção.
-
-## Próximos passos
-Persistência com JPA, `BigDecimal`, Spring Security e integração real de IA.
+## Limitações e próximos passos
+- **Sem autenticação**: não publique na internet
+- Spring Security com JWT, PostgreSQL com Flyway, paginação e testes dos controllers com MockMvc
