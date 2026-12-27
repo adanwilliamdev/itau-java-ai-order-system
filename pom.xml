@@ -18,14 +18,32 @@
     <packaging>jar</packaging>
 
     <name>Itaú Java AI - Order System</name>
-    <description>Sistema de pedidos com padrões de projeto, painel web e assistente por regras</description>
+    <description>Sistema de pedidos com padrões de projeto, painel web e assistente com IA (Spring AI + Ollama)</description>
 
     <properties>
         <java.version>25</java.version>
+        <spring-ai.version>2.1.1</spring-ai.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-ollama</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
