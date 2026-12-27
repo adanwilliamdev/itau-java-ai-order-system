@@ -4,6 +4,7 @@ import com.itau.order.dto.Dtos.*;
 import com.itau.order.enums.Papel;
 import com.itau.order.model.Usuario;
 import com.itau.order.repository.UsuarioRepository;
+import com.itau.order.security.LimiteDeTentativas;
 import com.itau.order.security.TokenService;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @Service
 @Transactional
@@ -19,33 +21,83 @@ public class UsuarioService {
     private final PasswordEncoder encoder;
     private final TokenService tokens;
 
-    public UsuarioService(UsuarioRepository usuarios, PasswordEncoder encoder, TokenService tokens) {
+    private final LimiteDeTentativas limite;
+
+    public UsuarioService(UsuarioRepository usuarios, PasswordEncoder encoder, TokenService tokens,
+                          LimiteDeTentativas limite) {
+        this.limite = limite;
         this.usuarios = usuarios;
         this.encoder = encoder;
         this.tokens = tokens;
     }
 
     @Transactional(readOnly = true)
-    public Sessao entrar(Login dados) {
+    public Sessao entrar(Login dados, String origem) {
         // A mesma mensagem para usuário inexistente e senha errada, para não revelar quem existe
         var erro = new BadCredentialsException("Usuário ou senha inválidos");
         if (dados == null || dados.login() == null || dados.senha() == null) {
             throw erro;
         }
-        var usuario = usuarios.findByLogin(normalizar(dados.login()))
+        var login = normalizar(dados.login());
+        if (login.length() > 40) {
+            throw erro;
+        }
+        // Por login e endereço: quem erra de outro lugar não bloqueia o dono da conta
+        var chave = "login:" + login + "@" + origem;
+        limite.tentar(chave);
+        var usuario = usuarios.findByLogin(login)
                 .filter(u -> encoder.matches(dados.senha(), u.getSenhaHash()))
+                .filter(Usuario::isAtivo)
                 .orElseThrow(() -> erro);
+        limite.acertou(chave);
         return tokens.emitir(usuario);
+    }
+
+    /** Encerra todas as sessões do usuário, em qualquer aparelho. */
+    public void sair(String login) {
+        porLogin(login).encerrarSessoes();
+    }
+
+    /** Devolve um token novo: os anteriores deixam de valer. */
+    public Sessao trocarSenha(String login, TrocaSenha dados) {
+        var usuario = porLogin(login);
+        var chave = "senha:" + login;
+        limite.tentar(chave);
+        if (dados == null || dados.senhaAtual() == null
+                || !encoder.matches(dados.senhaAtual(), usuario.getSenhaHash())) {
+            throw new IllegalArgumentException("Senha atual incorreta");
+        }
+        limite.acertou(chave);
+        validarSenha(dados.novaSenha());
+        if (encoder.matches(dados.novaSenha(), usuario.getSenhaHash())) {
+            throw new IllegalArgumentException("A nova senha precisa ser diferente da atual");
+        }
+        usuario.setSenhaHash(encoder.encode(dados.novaSenha()));
+        usuario.encerrarSessoes();
+        return tokens.emitir(usuario);
+    }
+
+    public Usuario definirAtivo(Long id, Boolean ativo, String quemPede) {
+        if (ativo == null) {
+            throw new IllegalArgumentException("Informe ativo: true ou false");
+        }
+        var usuario = usuarios.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Usuário não encontrado"));
+        if (!ativo && usuario.getLogin().equals(quemPede)) {
+            throw new IllegalStateException("Você não pode desativar o próprio usuário");
+        }
+        if (usuario.isAtivo() != ativo) {
+            usuario.setAtivo(ativo);
+            usuario.encerrarSessoes();
+        }
+        return usuario;
     }
 
     public Usuario criar(UsuarioForm form) {
         if (form == null || form.login() == null || !normalizar(form.login()).matches("[a-z0-9._-]{3,40}")) {
             throw new IllegalArgumentException("Login: de 3 a 40 letras, números, ponto, hífen ou _");
         }
-        // O BCrypt só considera os primeiros 72 bytes
-        if (form.senha() == null || form.senha().length() < 8 || form.senha().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
-            throw new IllegalArgumentException("A senha deve ter de 8 a 72 caracteres");
-        }
+        validarSenha(form.senha());
         if (form.papel() == null) {
             throw new IllegalArgumentException("Informe o perfil");
         }
@@ -68,6 +120,19 @@ public class UsuarioService {
     @Transactional(readOnly = true)
     public boolean vazio() {
         return usuarios.findAll().isEmpty();
+    }
+
+    private Usuario porLogin(String login) {
+        return usuarios.findByLogin(login)
+                .orElseThrow(() -> new NoSuchElementException("Usuário não encontrado"));
+    }
+
+    private static void validarSenha(String senha) {
+        // O BCrypt só considera os primeiros 72 bytes
+        if (senha == null || senha.length() < 8
+                || senha.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("A senha deve ter de 8 a 72 caracteres");
+        }
     }
 
     private static String normalizar(String login) {
