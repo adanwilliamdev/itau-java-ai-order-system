@@ -13,9 +13,10 @@ jobs:
       DB_PASSWORD: ci-somente
       JWT_SECRET: segredo-usado-somente-no-ci-com-32-caracteres
       ADMIN_PASSWORD: senha-dos-prints-123
+      SPRING_PROFILES_ACTIVE: demo
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: docker compose up -d --build

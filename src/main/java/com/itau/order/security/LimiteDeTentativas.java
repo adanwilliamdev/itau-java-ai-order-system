@@ -19,24 +19,46 @@ public class LimiteDeTentativas {
 
     private record Registro(int tentativas, Instant expira) {}
 
-    private final Map<String, Registro> registros = new LinkedHashMap<>() {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Registro> maisAntigo) {
-            return size() > CAPACIDADE;
-        }
-    };
+    private final Map<String, Registro> registros = new LinkedHashMap<>();
 
     /** Conta a tentativa antes de conferir a senha, para pedidos simultâneos não furarem o limite. */
-    public synchronized void tentar(String chave) {
+    public void tentar(String chave) {
+        tentar(chave, MAXIMO);
+    }
+
+    public synchronized void tentar(String chave, int maximo) {
         var agora = Instant.now();
         var atual = registros.get(chave);
         if (atual == null || agora.isAfter(atual.expira())) {
             atual = new Registro(0, agora);
         }
-        if (atual.tentativas() >= MAXIMO) {
+        if (atual.tentativas() >= maximo) {
             throw new MuitasTentativasException();
         }
+        if (!registros.containsKey(chave) && registros.size() >= CAPACIDADE) {
+            abrirEspaco(agora);
+        }
         registros.put(chave, new Registro(atual.tentativas() + 1, agora.plus(JANELA)));
+    }
+
+    /** Descarta primeiro os vencidos e depois quem não está bloqueado. */
+    private void abrirEspaco(Instant agora) {
+        registros.values().removeIf(r -> agora.isAfter(r.expira()));
+        if (registros.size() < CAPACIDADE) {
+            return;
+        }
+        var vitima = registros.entrySet().stream()
+                .filter(e -> e.getValue().tentativas() < MAXIMO)
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElseGet(() -> registros.keySet().iterator().next());
+        registros.remove(vitima);
+    }
+
+    /** Desfaz uma tentativa que deu certo, sem zerar os erros já contados. */
+    public synchronized void devolver(String chave) {
+        registros.computeIfPresent(chave, (k, r) ->
+                r.tentativas() <= 1 ? null : new Registro(r.tentativas() - 1, r.expira()));
     }
 
     public synchronized void acertou(String chave) {

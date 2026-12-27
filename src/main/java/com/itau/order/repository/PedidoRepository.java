@@ -10,7 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.QueryHints;
 import jakarta.persistence.QueryHint;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.stream.Stream;
 
 import java.util.Collection;
@@ -29,12 +29,11 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     @Query("select p.status, count(p), sum(p.valorTotal) from Pedido p group by p.status")
     List<Object[]> totaisPorStatus();
 
-    /** Uma linha por dia com vendas: dia, quantidade, soma dos totais. */
-    @Query("select cast(p.dataCriacao as LocalDate), count(p), sum(p.valorTotal) from Pedido p "
-            + "where p.status in :status and p.dataCriacao >= :desde "
-            + "group by cast(p.dataCriacao as LocalDate)")
-    List<Object[]> totaisPorDia(@Param("status") Collection<StatusPedido> status,
-                                @Param("desde") LocalDateTime desde);
+    /** Data e total de cada venda recente; o agrupamento por dia usa o fuso da aplicação. */
+    @Query("select p.dataCriacao, p.valorTotal from Pedido p "
+            + "where p.status in :status and p.dataCriacao >= :desde")
+    List<Object[]> vendasDesde(@Param("status") Collection<StatusPedido> status,
+                               @Param("desde") Instant desde);
 
     @Query("select i.nomeProduto, sum(i.quantidade) from ItemPedido i where i.pedido.status in :status "
             + "group by i.nomeProduto order by sum(i.quantidade) desc, i.nomeProduto")

@@ -2,6 +2,7 @@ package com.itau.order.controller;
 
 import com.itau.order.dto.Dtos.*;
 import com.itau.order.service.CatalogoService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,17 +22,17 @@ public class CatalogoController {
     }
 
     @PostMapping("/produtos")
-    public ProdutoView criarProduto(@RequestBody ProdutoForm form) {
+    public ProdutoView criarProduto(@Valid @RequestBody ProdutoForm form) {
         return ProdutoView.de(service.salvarProduto(null, form));
     }
 
     @PutMapping("/produtos/{id}")
-    public ProdutoView atualizarProduto(@PathVariable("id") Long id, @RequestBody ProdutoForm form) {
+    public ProdutoView atualizarProduto(@PathVariable("id") Long id, @Valid @RequestBody ProdutoForm form) {
         return ProdutoView.de(service.salvarProduto(id, form));
     }
 
     @PostMapping("/produtos/{id}/repor")
-    public ProdutoView repor(@PathVariable("id") Long id, @RequestBody Reposicao r) {
+    public ProdutoView repor(@PathVariable("id") Long id, @Valid @RequestBody Reposicao r) {
         return ProdutoView.de(service.repor(id, r.quantidade()));
     }
 
@@ -41,17 +42,17 @@ public class CatalogoController {
     }
 
     @PostMapping("/clientes")
-    public ClienteView criarCliente(@RequestBody ClienteForm form) {
+    public ClienteView criarCliente(@Valid @RequestBody ClienteForm form) {
         return ClienteView.de(service.salvarCliente(null, form));
     }
 
     @PutMapping("/clientes/{id}")
-    public ClienteView atualizarCliente(@PathVariable("id") Long id, @RequestBody ClienteForm form) {
+    public ClienteView atualizarCliente(@PathVariable("id") Long id, @Valid @RequestBody ClienteForm form) {
         return ClienteView.de(service.salvarCliente(id, form));
     }
 
     @PostMapping("/clientes/{id}/credito")
-    public ClienteView recarregar(@PathVariable("id") Long id, @RequestBody Recarga r) {
+    public ClienteView recarregar(@PathVariable("id") Long id, @Valid @RequestBody Recarga r) {
         return ClienteView.de(service.recarregar(id, r.valor()));
     }
 
@@ -61,7 +62,7 @@ public class CatalogoController {
     }
 
     @PostMapping("/cupons")
-    public CupomView criarCupom(@RequestBody CupomForm form) {
+    public CupomView criarCupom(@Valid @RequestBody CupomForm form) {
         return CupomView.de(service.criarCupom(form));
     }
 }

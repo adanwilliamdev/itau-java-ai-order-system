@@ -6,6 +6,7 @@ import com.itau.order.service.AssistenteService;
 import com.itau.order.service.AuditoriaService;
 import com.itau.order.service.RelatorioService;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
@@ -44,7 +45,7 @@ public class PainelController {
     }
 
     @PostMapping("/assistente")
-    public Resposta perguntar(@RequestBody Pergunta pergunta) {
+    public Resposta perguntar(@Valid @RequestBody Pergunta pergunta) {
         return assistente.responder(pergunta);
     }
 

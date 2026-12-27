@@ -1,6 +1,6 @@
 package com.itau.order.model;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import com.itau.order.enums.StatusPedido;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -25,7 +25,7 @@ public class Evento {
     @Column(length = 500)
     private String mensagem;
 
-    private LocalDateTime quando;
+    private Instant quando;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -39,6 +39,6 @@ public class Evento {
     public void setDestino(String destino) { this.destino = destino; }
     public String getMensagem() { return mensagem; }
     public void setMensagem(String mensagem) { this.mensagem = mensagem; }
-    public LocalDateTime getQuando() { return quando; }
-    public void setQuando(LocalDateTime quando) { this.quando = quando; }
+    public Instant getQuando() { return quando; }
+    public void setQuando(Instant quando) { this.quando = quando; }
 }

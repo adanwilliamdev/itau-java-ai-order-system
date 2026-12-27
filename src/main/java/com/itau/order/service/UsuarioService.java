@@ -1,5 +1,7 @@
 package com.itau.order.service;
 
+import com.itau.order.exception.ConflitoException;
+import com.itau.order.exception.NaoEncontradoException;
 import com.itau.order.dto.Dtos.*;
 import com.itau.order.enums.Papel;
 import com.itau.order.model.Usuario;
@@ -12,7 +14,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 
 @Service
 @Transactional
@@ -20,6 +21,9 @@ public class UsuarioService {
     private final UsuarioRepository usuarios;
     private final PasswordEncoder encoder;
     private final TokenService tokens;
+    /** Conferido quando o login não existe, para o tempo de resposta não revelar isso. */
+    private final String hashFicticio;
+    private static final int MAXIMO_POR_ORIGEM = 30;
 
     private final LimiteDeTentativas limite;
     private final AuditoriaService auditoria;
@@ -31,6 +35,7 @@ public class UsuarioService {
         this.usuarios = usuarios;
         this.encoder = encoder;
         this.tokens = tokens;
+        this.hashFicticio = encoder.encode(java.util.UUID.randomUUID().toString());
     }
 
     @Transactional(readOnly = true)
@@ -46,12 +51,16 @@ public class UsuarioService {
         }
         // Por login e endereço: quem erra de outro lugar não bloqueia o dono da conta
         var chave = "login:" + login + "@" + origem;
+        // Limite também por endereço, contra quem testa muitos logins diferentes
+        var chaveOrigem = "origem:" + origem;
+        limite.tentar(chaveOrigem, MAXIMO_POR_ORIGEM);
         limite.tentar(chave);
-        var usuario = usuarios.findByLogin(login)
-                .filter(u -> encoder.matches(dados.senha(), u.getSenhaHash()))
-                .filter(Usuario::isAtivo)
-                .orElseThrow(() -> erro);
+        var encontrado = usuarios.findByLogin(login);
+        boolean confere = encoder.matches(dados.senha(),
+                encontrado.map(Usuario::getSenhaHash).orElse(hashFicticio));
+        var usuario = encontrado.filter(u -> confere && u.isAtivo()).orElseThrow(() -> erro);
         limite.acertou(chave);
+        limite.devolver(chaveOrigem);
         return tokens.emitir(usuario);
     }
 
@@ -85,9 +94,9 @@ public class UsuarioService {
             throw new IllegalArgumentException("Informe ativo: true ou false");
         }
         var usuario = usuarios.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Usuário não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado"));
         if (!ativo && usuario.getLogin().equals(quemPede)) {
-            throw new IllegalStateException("Você não pode desativar o próprio usuário");
+            throw new ConflitoException("Você não pode desativar o próprio usuário");
         }
         if (usuario.isAtivo() != ativo) {
             usuario.setAtivo(ativo);
@@ -131,9 +140,9 @@ public class UsuarioService {
     /** Para quem esqueceu a senha. A própria senha só muda informando a atual. */
     public void redefinirSenha(Long id, String novaSenha, String quemPede) {
         var usuario = usuarios.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Usuário não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado"));
         if (usuario.getLogin().equals(quemPede)) {
-            throw new IllegalStateException("Para a sua própria senha, use \"Trocar senha\"");
+            throw new ConflitoException("Para a sua própria senha, use \"Trocar senha\"");
         }
         validarSenha(novaSenha);
         usuario.setSenhaHash(encoder.encode(novaSenha));
@@ -144,7 +153,7 @@ public class UsuarioService {
 
     private Usuario porLogin(String login) {
         return usuarios.findByLogin(login)
-                .orElseThrow(() -> new NoSuchElementException("Usuário não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado"));
     }
 
     private static void validarSenha(String senha) {

@@ -121,12 +121,18 @@ function formulario(titulo, campos, salvar) {
   const form = h('form', {
     onsubmit: async (e) => {
       e.preventDefault();
-      const dados = Object.fromEntries(new FormData(form));
+      const envio = new FormData(form);
+      const dados = Object.fromEntries(envio);
+      campos.filter(([, , attrs]) => attrs?.type === 'checkboxes')
+        .forEach(([nome]) => (dados[nome] = envio.getAll(nome)));
       if (await tentar(() => salvar(dados), 'Salvo')) { modal.close(); desenhar(); }
     },
   },
     h('h2', {}, titulo),
-    campos.map(([nome, rotulo, attrs = {}, opcoes]) => h('label', {}, rotulo,
+    campos.map(([nome, rotulo, attrs = {}, opcoes]) => attrs.type === 'checkboxes'
+      ? h('fieldset', {}, h('legend', {}, rotulo), opcoes.map((v) => h('label', { class: 'opcao' },
+          h('input', { type: 'checkbox', name: nome, value: v, checked: attrs.value.includes(v) }), v)))
+      : h('label', {}, rotulo,
       opcoes
         ? h('select', { name: nome }, opcoes.map(([v, t]) => h('option', { value: v, selected: v === attrs.value }, t)))
         : h('input', { name: nome, ...attrs }))),
@@ -337,7 +343,7 @@ async function produtos() {
     ['estoque', 'Estoque', { type: 'number', min: '0', required: true, value: p?.estoque }],
     ['ativo', 'Situação', { value: String(p?.ativo ?? true) }, [['true', 'Ativo'], ['false', 'Inativo']]],
   ], (d) => api(p ? `/produtos/${p.id}` : '/produtos', p ? 'PUT' : 'POST',
-    { ...d, preco: Number(d.preco), estoque: Number(d.estoque), ativo: d.ativo === 'true' }));
+    { ...d, preco: Number(d.preco), estoque: Number(d.estoque), ativo: d.ativo === 'true', versao: p?.versao }));
   const repor = (p) => formulario(`Repor ${p.nome}`,
     [['quantidade', 'Quantidade', { type: 'number', min: '1', required: true }]],
     (d) => api(`/produtos/${p.id}/repor`, 'POST', { quantidade: Number(d.quantidade) }));
@@ -359,11 +365,10 @@ async function clientes() {
     ['email', 'E-mail', { type: 'email', required: true, value: c?.email }],
     ['telefone', 'Telefone', { value: c?.telefone }],
     ...(c ? [] : [['credito', 'Crédito inicial (R$)', { type: 'number', step: '0.01', min: '0', value: '0' }]]),
-    ['canais', 'Notificar por', { value: c?.preferenciasNotificacao.join(',') ?? 'EMAIL' },
-      ['EMAIL', 'SMS', 'PUSH', 'EMAIL,SMS', 'EMAIL,PUSH', 'EMAIL,SMS,PUSH', '']
-        .map((v) => [v, v.replaceAll(',', ' + ') || 'Não notificar'])],
+    ['canais', 'Notificar por', { type: 'checkboxes', value: c?.preferenciasNotificacao ?? ['EMAIL'] },
+      ['EMAIL', 'SMS', 'PUSH']],
   ], ({ canais, credito, ...d }) => api(c ? `/clientes/${c.id}` : '/clientes', c ? 'PUT' : 'POST',
-    { ...d, credito: Number(credito || 0), preferenciasNotificacao: canais ? canais.split(',') : [] }));
+    { ...d, credito: Number(credito || 0), preferenciasNotificacao: canais }));
   const recarregar = (c) => formulario(`Recarga para ${c.nome}`,
     [['valor', 'Valor (R$)', { type: 'number', step: '0.01', min: '0.01', required: true }]],
     (d) => api(`/clientes/${c.id}/credito`, 'POST', { valor: Number(d.valor) }));
@@ -535,3 +540,8 @@ $('#sair').onclick = async () => {
 };
 addEventListener('hashchange', () => { modal.close(); desenhar(); });
 desenhar();
+
+// Em produção a documentação fica desligada: esconde o link
+fetch('/swagger-ui.html', { method: 'HEAD' })
+  .then((r) => { if (!r.ok) $('a[href="/swagger-ui.html"]').remove(); })
+  .catch(() => {});

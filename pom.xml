@@ -8,7 +8,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -18,12 +18,10 @@
     <packaging>jar</packaging>
 
     <name>Itaú Java AI - Order System</name>
-    <description>Sistema de Processamento de Pedidos com Design Patterns e painel web</description>
+    <description>Sistema de pedidos com padrões de projeto, painel web e assistente por regras</description>
 
     <properties>
-        <java.version>17</java.version>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <java.version>25</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 

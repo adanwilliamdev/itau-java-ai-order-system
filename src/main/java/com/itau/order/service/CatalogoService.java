@@ -1,5 +1,7 @@
 package com.itau.order.service;
 
+import com.itau.order.exception.ConflitoException;
+import com.itau.order.exception.NaoEncontradoException;
 import com.itau.order.dto.Dtos.*;
 import com.itau.order.enums.TipoCupom;
 import com.itau.order.model.*;
@@ -11,7 +13,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
 
 /** Cadastros: produtos, clientes e cupons. */
@@ -46,6 +48,10 @@ public class CatalogoService {
         exigir(form.estoque() != null && form.estoque() >= 0 && form.estoque() <= 1_000_000,
                 "Estoque deve estar entre 0 e 1.000.000");
         var produto = id == null ? new Produto() : produto(id);
+        // Recusa a edição feita sobre uma versão antiga (ex.: houve venda com o formulário aberto)
+        if (id != null && !Objects.equals(form.versao(), produto.getVersao())) {
+            throw new ConflitoException("O produto mudou enquanto você editava. Atualize e tente de novo.");
+        }
         produto.setNome(form.nome().trim());
         produto.setCategoria(preenchido(form.categoria()) ? form.categoria().trim() : "Geral");
         produto.setPreco(form.preco().setScale(2, RoundingMode.HALF_UP));
@@ -127,11 +133,11 @@ public class CatalogoService {
     }
 
     public Produto produto(Long id) {
-        return produtos.findById(id).orElseThrow(() -> new NoSuchElementException("Produto não encontrado"));
+        return produtos.findById(id).orElseThrow(() -> new NaoEncontradoException("Produto não encontrado"));
     }
 
     public Cliente cliente(Long id) {
-        return clientes.findById(id).orElseThrow(() -> new NoSuchElementException("Cliente não encontrado"));
+        return clientes.findById(id).orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
     }
 
     private static boolean preenchido(String s) {

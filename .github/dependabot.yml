@@ -15,6 +15,12 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Ficar no Java LTS; build e runtime precisam mudar juntos
+      - dependency-name: maven
+        update-types: [version-update:semver-major]
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
   - package-ecosystem: docker-compose
     directory: /
     schedule:

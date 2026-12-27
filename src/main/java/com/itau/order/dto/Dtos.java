@@ -5,9 +5,11 @@ import com.itau.order.enums.StatusPedido;
 import com.itau.order.enums.TipoCupom;
 import com.itau.order.enums.TipoFrete;
 import com.itau.order.model.*;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -16,10 +18,12 @@ import java.util.Set;
 public final class Dtos {
     private Dtos() {}
 
-    public record ClienteRef(Long id) {}
-    public record NovoItem(Long produtoId, Integer quantidade) {}
-    public record NovoPedido(ClienteRef cliente, TipoFrete tipoFrete, List<NovoItem> itens,
-                             String cupom, String observacoes) {}
+    public record ClienteRef(@NotNull Long id) {}
+    public record NovoItem(@NotNull Long produtoId,
+                           @NotNull @Min(1) @Max(1000) Integer quantidade) {}
+    public record NovoPedido(@NotNull @Valid ClienteRef cliente, @NotNull TipoFrete tipoFrete,
+                             @NotEmpty List<@NotNull @Valid NovoItem> itens,
+                             String cupom, @Size(max = 500) String observacoes) {}
 
     public record Orcamento(BigDecimal subtotal, BigDecimal desconto, BigDecimal valorFrete,
                             BigDecimal valorTotal, String prazo) {}
@@ -31,7 +35,7 @@ public final class Dtos {
                              String statusDescricao, TipoFrete tipoFrete, List<ItemView> itens,
                              BigDecimal subtotal, BigDecimal desconto, BigDecimal valorFrete,
                              BigDecimal valorTotal, String cupom, String observacoes,
-                             LocalDateTime dataCriacao, LocalDateTime dataAtualizacao) {
+                             Instant dataCriacao, Instant dataAtualizacao) {
         public static PedidoView de(Pedido p) {
             var itens = p.getItens().stream()
                     .map(i -> new ItemView(i.getProdutoId(), i.getNomeProduto(), i.getQuantidade(),
@@ -45,27 +49,30 @@ public final class Dtos {
     }
 
     public record EventoView(Long pedidoId, StatusPedido status, String canal, String destino,
-                             String mensagem, LocalDateTime quando) {
+                             String mensagem, Instant quando) {
         public static EventoView de(Evento e) {
             return new EventoView(e.getPedidoId(), e.getStatus(), e.getCanal(), e.getDestino(),
                     e.getMensagem(), e.getQuando());
         }
     }
 
-    public record ProdutoForm(String nome, String categoria, BigDecimal preco, Integer estoque,
-                              Boolean ativo) {}
-    public record Reposicao(Integer quantidade) {}
+    public record ProdutoForm(@NotBlank @Size(max = 120) String nome, String categoria,
+                              @NotNull @Positive BigDecimal preco,
+                              @NotNull @Min(0) @Max(1_000_000) Integer estoque,
+                              Boolean ativo, Long versao) {}
+    public record Reposicao(@NotNull @Min(1) @Max(10_000) Integer quantidade) {}
     public record ProdutoView(Long id, String nome, String categoria, BigDecimal preco,
-                              int estoque, boolean ativo) {
+                              int estoque, boolean ativo, Long versao) {
         public static ProdutoView de(Produto p) {
             return new ProdutoView(p.getId(), p.getNome(), p.getCategoria(), p.getPreco(),
-                    p.getEstoque(), p.isAtivo());
+                    p.getEstoque(), p.isAtivo(), p.getVersao());
         }
     }
 
-    public record ClienteForm(String nome, String email, String telefone, BigDecimal credito,
+    public record ClienteForm(@NotBlank @Size(max = 120) String nome, @NotBlank @Email String email,
+                              String telefone, @PositiveOrZero BigDecimal credito,
                               List<String> preferenciasNotificacao) {}
-    public record Recarga(BigDecimal valor) {}
+    public record Recarga(@NotNull @Positive BigDecimal valor) {}
     public record ClienteView(Long id, String nome, String email, String telefone,
                               BigDecimal credito, Set<String> preferenciasNotificacao) {
         public static ClienteView de(Cliente c) {
@@ -74,7 +81,7 @@ public final class Dtos {
         }
     }
 
-    public record CupomForm(String codigo, TipoCupom tipo, BigDecimal valor) {}
+    public record CupomForm(@NotBlank String codigo, @NotNull TipoCupom tipo, BigDecimal valor) {}
     public record CupomView(String codigo, TipoCupom tipo, BigDecimal valor, boolean ativo) {
         public static CupomView de(Cupom c) {
             return new CupomView(c.getCodigo(), c.getTipo(), c.getValor(), c.isAtivo());
@@ -92,11 +99,11 @@ public final class Dtos {
 
     public record Login(String login, String senha) {}
     public record Sessao(String token, String login, Papel papel, long expiraEmSegundos) {}
-    public record UsuarioForm(String login, String senha, Papel papel) {}
+    public record UsuarioForm(@NotBlank String login, @NotBlank String senha, @NotNull Papel papel) {}
     public record TrocaSenha(String senhaAtual, String novaSenha) {}
-    public record Situacao(Boolean ativo) {}
-    public record NovaSenha(String novaSenha) {}
-    public record AuditoriaView(LocalDateTime quando, String quem, String acao, String alvo) {
+    public record Situacao(@NotNull Boolean ativo) {}
+    public record NovaSenha(@NotBlank String novaSenha) {}
+    public record AuditoriaView(Instant quando, String quem, String acao, String alvo) {
         public static AuditoriaView de(Auditoria a) {
             return new AuditoriaView(a.getQuando(), a.getQuem(), a.getAcao(), a.getAlvo());
         }
@@ -107,6 +114,6 @@ public final class Dtos {
         }
     }
 
-    public record Pergunta(String texto, Long clienteId) {}
+    public record Pergunta(@NotBlank @Size(max = 300) String texto, Long clienteId) {}
     public record Resposta(String intencao, String mensagem) {}
 }

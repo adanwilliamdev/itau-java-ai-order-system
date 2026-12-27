@@ -3,7 +3,7 @@ package com.itau.order.model;
 import java.math.BigDecimal;
 import com.itau.order.enums.StatusPedido;
 import com.itau.order.enums.TipoFrete;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import jakarta.persistence.*;
@@ -50,9 +50,9 @@ public class Pedido {
     @Column(length = 500)
     private String observacoes;
 
-    private LocalDateTime dataCriacao;
+    private Instant dataCriacao;
 
-    private LocalDateTime dataAtualizacao;
+    private Instant dataAtualizacao;
 
     public void adicionarItem(ItemPedido item) {
         item.setPedido(this);
@@ -62,12 +62,12 @@ public class Pedido {
     /** O estado é derivado do status salvo no banco, então sobrevive a reinícios. */
     public void proximoEstado() {
         status.estado().proximoEstado(this);
-        dataAtualizacao = LocalDateTime.now();
+        dataAtualizacao = Instant.now();
     }
 
     public void cancelar() {
         status.estado().cancelar(this);
-        dataAtualizacao = LocalDateTime.now();
+        dataAtualizacao = Instant.now();
     }
 
     public Long getId() { return id; }
@@ -94,8 +94,8 @@ public class Pedido {
     public void setCupom(String cupom) { this.cupom = cupom; }
     public String getObservacoes() { return observacoes; }
     public void setObservacoes(String observacoes) { this.observacoes = observacoes; }
-    public LocalDateTime getDataCriacao() { return dataCriacao; }
-    public void setDataCriacao(LocalDateTime dataCriacao) { this.dataCriacao = dataCriacao; }
-    public LocalDateTime getDataAtualizacao() { return dataAtualizacao; }
-    public void setDataAtualizacao(LocalDateTime dataAtualizacao) { this.dataAtualizacao = dataAtualizacao; }
+    public Instant getDataCriacao() { return dataCriacao; }
+    public void setDataCriacao(Instant dataCriacao) { this.dataCriacao = dataCriacao; }
+    public Instant getDataAtualizacao() { return dataAtualizacao; }
+    public void setDataAtualizacao(Instant dataAtualizacao) { this.dataAtualizacao = dataAtualizacao; }
 }

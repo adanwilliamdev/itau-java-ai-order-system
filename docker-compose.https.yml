@@ -4,7 +4,7 @@ services:
   app:
     environment:
       # Usa o endereço real do cliente enviado pelo proxy (o bloqueio de login depende disso)
-      SERVER_FORWARD_HEADERS_STRATEGY: native
+      SERVER_REQUEST_HEADER_FORWARDED_STRATEGY: web-server
   proxy:
     image: caddy:2-alpine
     command: caddy reverse-proxy --from ${DOMINIO:?defina DOMINIO} --to app:8080

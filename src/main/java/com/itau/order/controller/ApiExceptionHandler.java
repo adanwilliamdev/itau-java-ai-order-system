@@ -22,13 +22,13 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
-    @ExceptionHandler(java.util.NoSuchElementException.class)
-    public ProblemDetail naoEncontrado(java.util.NoSuchElementException e) {
+    @ExceptionHandler(com.itau.order.exception.NaoEncontradoException.class)
+    public ProblemDetail naoEncontrado(com.itau.order.exception.NaoEncontradoException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
-    @ExceptionHandler(IllegalStateException.class)
-    public ProblemDetail conflito(IllegalStateException e) {
+    @ExceptionHandler(com.itau.order.exception.ConflitoException.class)
+    public ProblemDetail conflito(com.itau.order.exception.ConflitoException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
     }
 
@@ -36,5 +36,20 @@ public class ApiExceptionHandler {
     public ProblemDetail concorrencia(org.springframework.dao.OptimisticLockingFailureException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "O registro mudou enquanto você editava. Tente novamente.");
+    }
+
+    @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException.class)
+    public ProblemDetail camposInvalidos(org.springframework.web.bind.MethodArgumentNotValidException e) {
+        var detalhe = e.getBindingResult().getFieldErrors().stream()
+                .map(erro -> erro.getField() + ": " + erro.getDefaultMessage())
+                .sorted()
+                .collect(java.util.stream.Collectors.joining("; "));
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detalhe);
+    }
+
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ProblemDetail duplicado(org.springframework.dao.DataIntegrityViolationException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "Registro duplicado ou em conflito com outro existente.");
     }
 }

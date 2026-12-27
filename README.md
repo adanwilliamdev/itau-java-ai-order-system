@@ -1,6 +1,6 @@
 # Central de Pedidos
 
-Sistema de pedidos em Java 17 e Spring Boot 4.2 com painel web, criado para estudar padrões de projeto
+Sistema de pedidos em Java 25 e Spring Boot 4.2 com painel web, criado para estudar padrões de projeto
 (desafio DIO / Itaú Java AI). Projeto de estudo, sem vínculo oficial com o banco.
 
 ![Painel](docs/prints/painel.png)
@@ -34,7 +34,7 @@ Os prints são gerados pelo workflow `Prints do README`, com a aplicação rodan
 **Local (H2, sem instalar banco):**
 ```bash
 mvn verify           # com Docker ligado, também testa em PostgreSQL
-mvn spring-boot:run     # http://localhost:8080
+mvn spring-boot:run -Dspring-boot.run.profiles=demo   # http://localhost:8080, com dados de exemplo
 ```
 No primeiro início o usuário `admin` é criado, e a senha gerada aparece no log. Para escolher a senha,
 defina `ADMIN_PASSWORD`. Sem `JWT_SECRET`, os logins caem a cada reinício.
@@ -44,6 +44,7 @@ defina `ADMIN_PASSWORD`. Sem `JWT_SECRET`, os logins caem a cada reinício.
 cp .env.example .env    # troque os três valores
 docker compose up --build
 ```
+O compose usa o perfil `prod`: sem dados de exemplo e sem Swagger. Veja as opções em `.env.example`.
 
 **Com HTTPS (servidor com domínio):**
 ```bash
@@ -53,7 +54,7 @@ O Caddy obtém o certificado sozinho. O domínio precisa apontar para o servidor
 
 > Vinha da versão 2.0? Apague a pasta `data/`: o banco antigo não foi criado pelo Flyway.
 
-- Swagger: `/swagger-ui.html`
+- Swagger: `/swagger-ui.html` (no Docker, só com `SWAGGER=true`)
 - Console H2: `H2_CONSOLE=true mvn spring-boot:run`, depois `/h2-console` (URL `jdbc:h2:file:./data/orderdb`, usuário `sa`)
 
 Cupons de exemplo: `BEMVINDO10`, `MENOS50`, `FRETEGRATIS`.
@@ -64,7 +65,7 @@ Cupons de exemplo: `BEMVINDO10`, `MENOS50`, `FRETEGRATIS`.
 | State | `state/`: transições permitidas em cada status |
 | Strategy | `strategy/`: um cálculo por tipo de frete |
 | Chain of Responsibility | `chain/`: estoque → pagamento → frete |
-| Observer | `observer/`: um canal de notificação por classe |
+| Observer | `observer/`: eventos do Spring e um canal de notificação por classe |
 
 ## Segurança
 | Ação | Operador | Administrador |
@@ -79,7 +80,8 @@ Envie `Authorization: Bearer <token>`. No Swagger, use o botão **Authorize**.
 
 - O token deixa de valer antes das 2 horas em caso de logout, troca de senha ou desativação. Cada um
   desses encerra **todas** as sessões do usuário.
-- Após 5 tentativas sem acerto, o par login e endereço fica bloqueado por 15 minutos (resposta `429`).
+- Após 5 tentativas sem acerto, o par login e endereço fica bloqueado por 15 minutos (resposta `429`). Um mesmo
+  endereço também é bloqueado após 30 erros.
 
 ## API
 | Método | Rota |

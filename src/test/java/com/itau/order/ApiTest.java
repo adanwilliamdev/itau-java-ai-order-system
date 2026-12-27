@@ -190,6 +190,7 @@ class ApiTest {
         assertTrue(linhas[0].endsWith("id;data;cliente;status;frete;cupom;total"));
         assertTrue(linhas[1].startsWith("4;"));
         assertTrue(linhas[1].contains("\"Maria Souza\";PENDENTE;ECONOMICO;;"));
+        assertTrue(linhas[1].matches("4;\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2};.*;\\d+,\\d{2}"));
     }
 
     private ResultActions enviar(MockHttpServletRequestBuilder pedido, String token, String corpo) throws Exception {
@@ -245,5 +246,25 @@ class ApiTest {
         enviar(post("/api/assistente"), admin(), "{\"texto\":\"pedidos\",\"clienteId\":2}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mensagem").value(org.hamcrest.Matchers.startsWith("2 pedido(s)")));
+    }
+
+    @Test
+    void recusaEdicaoDeProdutoDesatualizado() throws Exception {
+        var admin = admin();
+        var antigo = "{\"nome\":\"Mouse\",\"preco\":150,\"estoque\":99,\"versao\":-1}";
+        enviar(put("/api/produtos/2"), admin, antigo).andExpect(status().isConflict());
+    }
+
+    @Test
+    void validaOsCampos() throws Exception {
+        enviar(post("/api/produtos"), admin(), "{\"nome\":\"\",\"preco\":-1,\"estoque\":1}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("preco")));
+    }
+
+    @Test
+    void datasSaemEmUtc() throws Exception {
+        mvc.perform(get("/api/pedidos/1").header("Authorization", admin()))
+                .andExpect(jsonPath("$.dataCriacao").value(org.hamcrest.Matchers.endsWith("Z")));
     }
 }

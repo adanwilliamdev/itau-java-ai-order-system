@@ -93,3 +93,6 @@ body.deslogado main { display: grid; place-items: center; min-height: 100vh; }
 .login h1 + .sub { margin-bottom: 18px; }
 .login button { width: 100%; }
 .paginas { justify-content: center; margin-top: 14px; }
+fieldset { border: 0; padding: 0; margin: 0 0 12px; display: flex; gap: 16px; flex-wrap: wrap; }
+label.opcao { display: flex; align-items: center; gap: 6px; }
+label.opcao input { width: auto; margin: 0; }

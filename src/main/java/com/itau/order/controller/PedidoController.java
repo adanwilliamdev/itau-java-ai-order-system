@@ -3,6 +3,7 @@ package com.itau.order.controller;
 import com.itau.order.dto.Dtos.*;
 import com.itau.order.enums.StatusPedido;
 import com.itau.order.service.PedidoService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -17,12 +18,12 @@ public class PedidoController {
     }
 
     @PostMapping
-    public PedidoView criar(@RequestBody NovoPedido novo) {
+    public PedidoView criar(@Valid @RequestBody NovoPedido novo) {
         return PedidoView.de(service.criar(novo));
     }
 
     @PostMapping("/simular")
-    public Orcamento simular(@RequestBody NovoPedido novo) {
+    public Orcamento simular(@Valid @RequestBody NovoPedido novo) {
         return service.simular(novo);
     }
 

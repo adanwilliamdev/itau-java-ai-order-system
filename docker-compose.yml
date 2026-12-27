@@ -16,6 +16,9 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      SWAGGER: ${SWAGGER:-false}
+      APP_ZONA: ${APP_ZONA:-America/Sao_Paulo}
       DB_URL: jdbc:postgresql://db:5432/pedidos
       DB_USER: pedidos
       DB_PASSWORD: ${DB_PASSWORD}

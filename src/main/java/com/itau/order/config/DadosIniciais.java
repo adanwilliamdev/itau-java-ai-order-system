@@ -6,6 +6,7 @@ import com.itau.order.enums.TipoFrete;
 import com.itau.order.service.CatalogoService;
 import com.itau.order.service.PedidoService;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -13,6 +14,7 @@ import java.util.List;
 
 /** Popula o banco na primeira execução, para a tela não abrir vazia. */
 @Component
+@Profile("demo")
 public class DadosIniciais implements CommandLineRunner {
     private final CatalogoService catalogo;
     private final PedidoService pedidos;
@@ -48,7 +50,7 @@ public class DadosIniciais implements CommandLineRunner {
     }
 
     private void produto(String nome, String categoria, String preco, int estoque) {
-        catalogo.salvarProduto(null, new ProdutoForm(nome, categoria, new BigDecimal(preco), estoque, true));
+        catalogo.salvarProduto(null, new ProdutoForm(nome, categoria, new BigDecimal(preco), estoque, true, null));
     }
 
     private void cliente(String nome, String email, String credito, String... canais) {

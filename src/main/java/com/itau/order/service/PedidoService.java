@@ -1,13 +1,16 @@
 package com.itau.order.service;
 
+import com.itau.order.exception.ConflitoException;
+import com.itau.order.exception.NaoEncontradoException;
 import com.itau.order.chain.ValidadorPedido;
 import com.itau.order.dto.Dtos.*;
 import com.itau.order.enums.StatusPedido;
 import com.itau.order.enums.TipoCupom;
 import com.itau.order.model.*;
-import com.itau.order.observer.ObservadorPedido;
+import com.itau.order.observer.PedidoAtualizado;
 import com.itau.order.repository.*;
 import com.itau.order.strategy.CalculoFreteStrategy;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -16,11 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.NoSuchElementException;
 
 @Service
 @Transactional
@@ -31,13 +33,13 @@ public class PedidoService {
     private final CupomRepository cupons;
     private final EventoRepository eventos;
     private final List<CalculoFreteStrategy> estrategias;
-    private final List<ObservadorPedido> observadores;
+    private final ApplicationEventPublisher publicador;
     private final ValidadorPedido validador;
     private final AuditoriaService auditoria;
 
     public PedidoService(PedidoRepository pedidos, ProdutoRepository produtos, ClienteRepository clientes,
                          CupomRepository cupons, EventoRepository eventos,
-                         List<CalculoFreteStrategy> estrategias, List<ObservadorPedido> observadores,
+                         List<CalculoFreteStrategy> estrategias, ApplicationEventPublisher publicador,
                          ValidadorPedido validador, AuditoriaService auditoria) {
         this.auditoria = auditoria;
         this.pedidos = pedidos;
@@ -46,7 +48,7 @@ public class PedidoService {
         this.cupons = cupons;
         this.eventos = eventos;
         this.estrategias = estrategias;
-        this.observadores = observadores;
+        this.publicador = publicador;
         this.validador = validador;
     }
 
@@ -67,8 +69,8 @@ public class PedidoService {
             produto.setEstoque(produto.getEstoque() - item.getQuantidade());
             produtos.save(produto);
         }
-        pedido.setDataCriacao(LocalDateTime.now());
-        pedido.setDataAtualizacao(LocalDateTime.now());
+        pedido.setDataCriacao(Instant.now());
+        pedido.setDataAtualizacao(Instant.now());
         pedido = pedidos.save(pedido);
         registrar(pedido, "Pedido criado");
         return pedido;
@@ -112,7 +114,7 @@ public class PedidoService {
     @Transactional(readOnly = true)
     public Pedido buscar(Long id) {
         return pedidos.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Pedido não encontrado: " + id));
+                .orElseThrow(() -> new NaoEncontradoException("Pedido não encontrado: " + id));
     }
 
     @Transactional(readOnly = true)
@@ -146,7 +148,7 @@ public class PedidoService {
         }
         Pedido pedido = new Pedido();
         pedido.setCliente(clientes.findById(novo.cliente().id())
-                .orElseThrow(() -> new NoSuchElementException("Cliente não encontrado")));
+                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado")));
         pedido.setTipoFrete(novo.tipoFrete());
         pedido.setObservacoes(novo.observacoes());
 
@@ -199,7 +201,7 @@ public class PedidoService {
     private void debitar(Pedido pedido) {
         var cliente = pedido.getCliente();
         if (cliente.getCredito().compareTo(pedido.getValorTotal()) < 0) {
-            throw new IllegalStateException("Crédito insuficiente para pagar o pedido");
+            throw new ConflitoException("Crédito insuficiente para pagar o pedido");
         }
         cliente.setCredito(cliente.getCredito().subtract(pedido.getValorTotal()));
         pedido.setCliente(clientes.save(cliente));
@@ -212,23 +214,7 @@ public class PedidoService {
                 .orElseThrow(() -> new IllegalStateException("Estratégia de frete não encontrada"));
     }
 
-    /** Grava a linha do histórico e uma notificação (simulada) por canal que o cliente aceita. */
     private void registrar(Pedido pedido, String mensagem) {
-        eventos.save(evento(pedido, mensagem, null, null));
-        var cliente = pedido.getCliente();
-        observadores.stream()
-                .filter(o -> cliente.getPreferenciasNotificacao().contains(o.getTipo()))
-                .forEach(o -> eventos.save(evento(pedido, mensagem, o.getTipo(), o.destino(cliente))));
-    }
-
-    private Evento evento(Pedido pedido, String mensagem, String canal, String destino) {
-        var e = new Evento();
-        e.setPedidoId(pedido.getId());
-        e.setStatus(pedido.getStatus());
-        e.setMensagem(mensagem);
-        e.setCanal(canal);
-        e.setDestino(destino);
-        e.setQuando(LocalDateTime.now());
-        return e;
+        publicador.publishEvent(new PedidoAtualizado(pedido, pedido.getStatus(), mensagem));
     }
 }

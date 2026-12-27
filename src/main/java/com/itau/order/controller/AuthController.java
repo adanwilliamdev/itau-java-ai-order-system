@@ -3,6 +3,7 @@ package com.itau.order.controller;
 import com.itau.order.dto.Dtos.*;
 import com.itau.order.service.UsuarioService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -36,12 +37,12 @@ public class AuthController {
 
     @PutMapping("/usuarios/{id}/senha")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void redefinirSenha(@PathVariable("id") Long id, @RequestBody NovaSenha dados, Authentication quem) {
+    public void redefinirSenha(@PathVariable("id") Long id, @Valid @RequestBody NovaSenha dados, Authentication quem) {
         service.redefinirSenha(id, dados.novaSenha(), quem.getName());
     }
 
     @PutMapping("/usuarios/{id}/ativo")
-    public UsuarioView definirAtivo(@PathVariable("id") Long id, @RequestBody Situacao dados, Authentication quem) {
+    public UsuarioView definirAtivo(@PathVariable("id") Long id, @Valid @RequestBody Situacao dados, Authentication quem) {
         return UsuarioView.de(service.definirAtivo(id, dados.ativo(), quem.getName()));
     }
 
@@ -51,7 +52,7 @@ public class AuthController {
     }
 
     @PostMapping("/usuarios")
-    public UsuarioView criar(@RequestBody UsuarioForm form) {
+    public UsuarioView criar(@Valid @RequestBody UsuarioForm form) {
         return UsuarioView.de(service.criar(form));
     }
 }
