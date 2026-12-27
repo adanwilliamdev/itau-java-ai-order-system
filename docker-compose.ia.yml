@@ -1,0 +1,29 @@
+# Liga o assistente com IA local. O primeiro início baixa o modelo (alguns GB).
+# docker compose -f docker-compose.yml -f docker-compose.ia.yml up -d --build
+services:
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      retries: 20
+  baixar-modelo:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${IA_MODELO:-qwen2.5:7b}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+  app:
+    environment:
+      IA_PROVEDOR: ollama
+      OLLAMA_URL: http://ollama:11434
+      IA_MODELO: ${IA_MODELO:-qwen2.5:7b}
+    depends_on:
+      ollama:
+        condition: service_healthy
+volumes:
+  ollama_data:
