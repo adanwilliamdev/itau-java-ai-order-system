@@ -2,20 +2,19 @@ package com.itau.order.service;
 
 import com.itau.order.dto.Dtos.*;
 import com.itau.order.enums.StatusPedido;
+import com.itau.order.ia.AssistenteIA;
 import com.itau.order.repository.ProdutoRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Assistente por regras: entende frases digitadas ou ditadas no navegador.
- * Só consulta dados; nada é criado ou cancelado por ele.
+ * Responde com o modelo de IA quando ele está ligado; senão, por regras.
+ * Só consulta dados. Sem transação aqui, para não prender uma conexão enquanto o modelo gera.
  */
 @Service
-@Transactional(readOnly = true)
 public class AssistenteService {
     private static final Pattern NUMERO = Pattern.compile("pedido\\D{0,12}(\\d{1,9})");
 
@@ -24,7 +23,11 @@ public class AssistenteService {
 
     private final ProdutoRepository produtos;
 
-    public AssistenteService(PedidoService pedidos, CatalogoService catalogo, ProdutoRepository produtos) {
+    private final AssistenteIA ia;
+
+    public AssistenteService(PedidoService pedidos, CatalogoService catalogo, ProdutoRepository produtos,
+                             AssistenteIA ia) {
+        this.ia = ia;
         this.produtos = produtos;
         this.pedidos = pedidos;
         this.catalogo = catalogo;
@@ -34,6 +37,10 @@ public class AssistenteService {
         if (pergunta == null || pergunta.texto() == null || pergunta.texto().isBlank()
                 || pergunta.texto().length() > 300) {
             throw new IllegalArgumentException("Envie um texto de até 300 caracteres");
+        }
+        var daIa = ia.responder(pergunta.texto(), pergunta.clienteId());
+        if (daIa.isPresent()) {
+            return new Resposta("IA", daIa.get());
         }
         var texto = Normalizer.normalize(pergunta.texto().toLowerCase(), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "");
