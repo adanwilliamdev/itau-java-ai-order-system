@@ -24,9 +24,11 @@ jobs:
       - run: docker compose up -d --build
       - name: Login na API rodando com PostgreSQL
         run: |
-          curl --fail --retry 30 --retry-delay 3 --retry-all-errors \
+          TOKEN=$(curl --fail --retry 30 --retry-delay 3 --retry-all-errors \
             -H 'Content-Type: application/json' \
             -d '{"login":"admin","senha":"senha-do-ci-123"}' \
-            http://localhost:8080/api/auth/login
+            http://localhost:8080/api/auth/login | jq -er .token)
+          curl --fail -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/dashboard
+          curl --fail -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/relatorios/pedidos.csv
       - if: failure()
         run: docker compose logs
