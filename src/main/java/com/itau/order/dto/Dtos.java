@@ -1,5 +1,6 @@
 package com.itau.order.dto;
 
+import com.itau.order.enums.Papel;
 import com.itau.order.enums.StatusPedido;
 import com.itau.order.enums.TipoCupom;
 import com.itau.order.enums.TipoFrete;
@@ -86,6 +87,17 @@ public final class Dtos {
                             long aguardandoPagamento, Map<StatusPedido, Long> porStatus,
                             List<Dia> ultimosDias, List<MaisVendido> maisVendidos,
                             List<ProdutoView> estoqueBaixo) {}
+
+    public record Pagina<T>(List<T> itens, int pagina, int tamanho, long total, int totalPaginas) {}
+
+    public record Login(String login, String senha) {}
+    public record Sessao(String token, String login, Papel papel, long expiraEmSegundos) {}
+    public record UsuarioForm(String login, String senha, Papel papel) {}
+    public record UsuarioView(Long id, String login, Papel papel) {
+        public static UsuarioView de(Usuario u) {
+            return new UsuarioView(u.getId(), u.getLogin(), u.getPapel());
+        }
+    }
 
     public record Pergunta(String texto, Long clienteId) {}
     public record Resposta(String intencao, String mensagem) {}
