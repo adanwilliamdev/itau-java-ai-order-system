@@ -27,6 +27,7 @@ public class TokenService {
         var claims = JwtClaimsSet.builder()
                 .subject(usuario.getLogin())
                 .claim("papel", usuario.getPapel().name())
+                .claim("versao", usuario.getVersaoToken())
                 .issuedAt(agora)
                 .expiresAt(agora.plus(VALIDADE))
                 .build();
