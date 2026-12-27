@@ -3,10 +3,24 @@
 Sistema de pedidos em Java 17 e Spring Boot 3.2 com painel web, criado para estudar padrões de projeto
 (desafio DIO / Itaú Java AI). Projeto de estudo, sem vínculo oficial com o banco.
 
+![Painel](docs/prints/painel.png)
+
+## Telas
+| Login | Pedidos |
+|---|---|
+| ![Login](docs/prints/login.png) | ![Pedidos](docs/prints/pedidos.png) |
+
+| Novo pedido | Usuários |
+|---|---|
+| ![Novo pedido](docs/prints/novo-pedido.png) | ![Usuários](docs/prints/usuarios.png) |
+
+Os prints são gerados pelo workflow `Prints do README`, com a aplicação rodando em PostgreSQL.
+
 ## Funcionalidades
 - Login com JWT e dois perfis (administrador e operador)
+- Bloqueio após 5 tentativas de login, troca de senha, desativação de usuário e logout que invalida o token
 - PostgreSQL ou H2, com esquema versionado pelo Flyway
-- Painel com receita, ticket médio, gráfico de 7 dias, mais vendidos e estoque baixo
+- Painel com receita, ticket médio, gráfico de 7 dias, mais vendidos e estoque baixo, somados no banco
 - Carrinho com preço calculado no servidor, frete e cupons
 - Fluxo `PENDENTE → PAGO → ENVIADO → ENTREGUE`, com cancelamento, estorno e histórico
 - Cadastro de produtos (com reposição) e de clientes (com recarga de crédito)
@@ -49,10 +63,15 @@ Cupons de exemplo: `BEMVINDO10`, `MENOS50`, `FRETEGRATIS`.
 |---|---|---|
 | Consultar; criar, avançar e cancelar pedidos | sim | sim |
 | Alterar produtos, clientes, crédito e cupons | não | sim |
-| Gerenciar usuários | não | sim |
+| Gerenciar e desativar usuários | não | sim |
+| Trocar a própria senha e sair | sim | sim |
 
 `POST /api/auth/login` com `{"login","senha"}` devolve um token válido por 2 horas.
 Envie `Authorization: Bearer <token>`. No Swagger, use o botão **Authorize**.
+
+- O token deixa de valer antes das 2 horas em caso de logout, troca de senha ou desativação. Cada um
+  desses encerra **todas** as sessões do usuário.
+- Após 5 tentativas sem acerto, o par login e endereço fica bloqueado por 15 minutos (resposta `429`).
 
 ## API
 | Método | Rota |
@@ -67,12 +86,16 @@ Envie `Authorization: Bearer <token>`. No Swagger, use o botão **Authorize**.
 | GET | `/api/dashboard`, `/api/notificacoes`, `/api/relatorios/pedidos.csv` |
 | POST | `/api/assistente`, `/api/auth/login` |
 | GET, POST | `/api/usuarios` |
+| PUT | `/api/usuarios/{id}/ativo`, `/api/auth/senha` |
+| POST | `/api/auth/logout` |
 
 ## Mudanças da versão 2.0
 - O crédito é debitado no pagamento, não na criação do pedido
 - `/api/voz` (comando pelo nome do arquivo) foi substituído por `/api/assistente`
 
 ## Limitações e próximos passos
-- Sem limite de tentativas de login e sem HTTPS próprio: não publique na internet assim
-- Sem troca de senha, desativação de usuário ou revogação de token antes de expirar
-- O painel e o CSV ainda carregam todos os pedidos em memória
+- Sem HTTPS próprio: para publicar, coloque atrás de um proxy com TLS e ajuste o endereço do cliente
+  (`server.forward-headers-strategy`), senão o bloqueio de login enxerga só o proxy
+- O bloqueio de login fica em memória: zera ao reiniciar e não vale entre várias instâncias
+- Não há redefinição de senha esquecida
+- O assistente ainda carrega todos os pedidos em memória ao listá-los
