@@ -1,37 +1,17 @@
 package com.itau.order.chain;
 
-import com.itau.order.model.Pedido;
 import com.itau.order.enums.TipoFrete;
+import com.itau.order.model.Pedido;
 import org.springframework.stereotype.Component;
 
 @Component
 public class ValidadorFrete extends ValidadorPedido {
     @Override
-    protected void processar(Pedido pedido) throws Exception {
-        System.out.println("🚚 Validando frete...");
-        
-        if (pedido.getValorFrete() < 0) {
-            throw new Exception("❌ Valor de frete inválido");
+    protected void processar(Pedido pedido) {
+        var teto = pedido.getTipoFrete() == TipoFrete.EXPRESSO ? 100
+                : pedido.getTipoFrete() == TipoFrete.ECONOMICO ? 50 : 0;
+        if (pedido.getValorFrete().signum() < 0 || pedido.getValorFrete().doubleValue() > teto) {
+            throw new IllegalArgumentException("Valor de frete inválido");
         }
-        
-        TipoFrete tipo = pedido.getTipoFrete();
-        switch (tipo) {
-            case EXPRESSO:
-                if (pedido.getValorFrete() > 100) {
-                    throw new Exception("❌ Frete expresso muito caro para o pedido");
-                }
-                break;
-            case ECONOMICO:
-                if (pedido.getValorFrete() > 50) {
-                    throw new Exception("❌ Frete econômico excede o valor máximo");
-                }
-                break;
-            case RETIRADA_LOJA:
-                if (pedido.getValorFrete() != 0) {
-                    throw new Exception("❌ Retirada na loja deve ter frete zero");
-                }
-                break;
-        }
-        System.out.println("✅ Frete validado com sucesso");
     }
 }
