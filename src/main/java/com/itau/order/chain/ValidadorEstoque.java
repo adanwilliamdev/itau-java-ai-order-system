@@ -1,25 +1,25 @@
 package com.itau.order.chain;
 
+import com.itau.order.repository.ProdutoRepository;
 import com.itau.order.model.Pedido;
-import com.itau.order.service.EstoqueService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
 public class ValidadorEstoque extends ValidadorPedido {
-    
-    @Autowired
-    private EstoqueService estoqueService;
+    private final ProdutoRepository produtos;
+
+    public ValidadorEstoque(ProdutoRepository produtos) {
+        this.produtos = produtos;
+    }
 
     @Override
-    protected void processar(Pedido pedido) throws Exception {
-        System.out.println("🔍 Validando estoque...");
-        
+    protected void processar(Pedido pedido) {
         for (var item : pedido.getItens()) {
-            if (!estoqueService.verificarDisponibilidade(item.getProdutoId(), item.getQuantidade())) {
-                throw new Exception("❌ Produto " + item.getNomeProduto() + " sem estoque suficiente");
+            var produto = produtos.findById(item.getProdutoId()).orElseThrow();
+            if (produto.getEstoque() < item.getQuantidade()) {
+                throw new IllegalArgumentException("Estoque insuficiente de " + produto.getNome()
+                        + " (disponível: " + produto.getEstoque() + ")");
             }
         }
-        System.out.println("✅ Estoque validado com sucesso");
     }
 }
