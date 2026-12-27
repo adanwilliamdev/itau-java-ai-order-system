@@ -20,15 +20,66 @@ function h(tag, attrs = {}, ...filhos) {
   return el;
 }
 
-async function api(caminho, metodo = 'GET', corpo) {
-  const r = await fetch('/api' + caminho, {
-    method: metodo,
-    headers: corpo ? { 'Content-Type': 'application/json' } : {},
-    body: corpo ? JSON.stringify(corpo) : undefined,
-  });
+/* O token fica em sessionStorage: some quando a aba é fechada. */
+let sessao = null;
+try { sessao = JSON.parse(sessionStorage.getItem('sessao')); } catch { /* armazenamento bloqueado */ }
+const ehAdmin = () => sessao?.papel === 'ADMIN';
+
+function guardarSessao(nova) {
+  sessao = nova;
+  try {
+    if (nova) sessionStorage.setItem('sessao', JSON.stringify(nova));
+    else sessionStorage.removeItem('sessao');
+  } catch { /* armazenamento bloqueado */ }
+}
+
+function chamar(caminho, metodo = 'GET', corpo) {
+  const headers = {};
+  if (corpo) headers['Content-Type'] = 'application/json';
+  if (sessao) headers.Authorization = 'Bearer ' + sessao.token;
+  return fetch('/api' + caminho, { method: metodo, headers, body: corpo ? JSON.stringify(corpo) : undefined });
+}
+
+async function api(caminho, metodo, corpo) {
+  const r = await chamar(caminho, metodo, corpo);
+  if (r.status === 401 && sessao) {
+    sair();
+    throw new Error('Sua sessão expirou. Entre novamente.');
+  }
   const dados = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(dados?.detail || `Erro ${r.status}`);
+  if (!r.ok) throw new Error(dados?.detail || (r.status === 403 ? 'Seu perfil não permite essa ação' : `Erro ${r.status}`));
   return dados;
+}
+
+function sair() {
+  guardarSessao(null);
+  carrinho.clear();
+  falas.splice(1);
+  Object.assign(rascunho, { clienteId: '', cupom: '', observacoes: '' });
+  modal.close();
+  desenhar();
+}
+
+function telaLogin() {
+  const form = h('form', { class: 'cartao login', onsubmit: async (e) => {
+    e.preventDefault();
+    const dados = Object.fromEntries(new FormData(form));
+    if (await tentar(async () => guardarSessao(await api('/auth/login', 'POST', dados)))) desenhar();
+  } },
+    h('h1', {}, 'Entrar'),
+    h('p', { class: 'sub' }, 'Use seu usuário da Central de Pedidos'),
+    h('label', {}, 'Usuário', h('input', { name: 'login', required: true, autocomplete: 'username' })),
+    h('label', {}, 'Senha', h('input', { name: 'senha', type: 'password', required: true, autocomplete: 'current-password' })),
+    h('button', {}, 'Entrar'));
+  return form;
+}
+
+async function exportar() {
+  const r = await chamar('/relatorios/pedidos.csv');
+  if (!r.ok) throw new Error('Não foi possível exportar');
+  const url = URL.createObjectURL(await r.blob());
+  h('a', { href: url, download: 'pedidos.csv' }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 let relogio;
@@ -62,7 +113,7 @@ function tabela(colunas, linhas) {
   if (!linhas.length) return vazio('Nada por aqui ainda.');
   return h('div', { class: 'rolagem' }, h('table', {},
     h('thead', {}, h('tr', {}, colunas.map((c) => h('th', {}, c)))),
-    h('tbody', {}, linhas.map((l) => h('tr', {}, l.map((v) => h('td', {}, v)))))));
+    h('tbody', {}, linhas.map((l) => h('tr', {}, l.map((v) => h('td', {}, v || v === 0 ? v : '')))))));
 }
 
 /* Formulário em modal. campos: [nome, rótulo, atributos, opções?] */
@@ -117,28 +168,48 @@ async function painel() {
 
 let filtro = '';
 let busca = '';
+let pagina = 0;
 
 async function pedidos() {
-  const lista = await api('/pedidos' + (filtro ? `?status=${filtro}` : ''));
   const area = h('div');
-  const filtrar = () => {
-    const termo = busca.toLowerCase();
-    const visiveis = lista.filter((p) => `#${p.id} ${p.clienteNome}`.toLowerCase().includes(termo));
-    area.replaceChildren(tabela(['Pedido', 'Cliente', 'Data', 'Status', 'Total', ''], visiveis.map((p) => [
+  const contagem = h('p', { class: 'sub' });
+  let pedido = 0;
+  let espera;
+
+  async function carregar() {
+    const minha = ++pedido;
+    const q = new URLSearchParams({ pagina, tamanho: 10 });
+    if (filtro) q.set('status', filtro);
+    if (busca.trim()) q.set('busca', busca.trim());
+    const r = await api('/pedidos?' + q);
+    if (minha !== pedido) return;
+    contagem.textContent = `${r.total} pedido(s)`;
+    const ir = (n) => { pagina = n; tentar(carregar); };
+    area.replaceChildren(tabela(['Pedido', 'Cliente', 'Data', 'Status', 'Total', ''], r.itens.map((p) => [
       h('b', {}, '#' + p.id), p.clienteNome, dataHora(p.dataCriacao), selo(p.status), dinheiro(p.valorTotal),
       h('button', { class: 'sec', onclick: () => tentar(() => detalhes(p.id)) }, 'Detalhes'),
-    ])));
-  };
-  filtrar();
+    ])), h('div', { class: 'linha paginas' },
+      h('button', { class: 'sec', disabled: r.pagina === 0, onclick: () => ir(r.pagina - 1) }, 'Anterior'),
+      h('span', {}, `Página ${r.pagina + 1} de ${Math.max(1, r.totalPaginas)}`),
+      h('button', { class: 'sec', disabled: r.pagina + 1 >= r.totalPaginas, onclick: () => ir(r.pagina + 1) }, 'Próxima')));
+  }
+
+  await carregar();
   return [
-    topo('Pedidos', `${lista.length} pedido(s)`,
-      h('a', { class: 'botao sec', href: '/api/relatorios/pedidos.csv' }, 'Exportar CSV'),
-      h('a', { class: 'botao', href: '#novo' }, 'Novo pedido')),
+    h('header', { class: 'topo' }, h('div', {}, h('h1', {}, 'Pedidos'), contagem),
+      h('div', { class: 'linha' },
+        h('button', { class: 'sec', onclick: () => tentar(exportar) }, 'Exportar CSV'),
+        h('a', { class: 'botao', href: '#novo' }, 'Novo pedido'))),
     cartao(null,
       h('div', { class: 'grade' },
         h('input', { placeholder: 'Buscar por cliente ou número', 'aria-label': 'Buscar', value: busca,
-          oninput: (e) => { busca = e.target.value; filtrar(); } }),
-        h('select', { 'aria-label': 'Status', onchange: (e) => { filtro = e.target.value; desenhar(); } },
+          oninput: (e) => {
+            busca = e.target.value;
+            pagina = 0;
+            clearTimeout(espera);
+            espera = setTimeout(() => tentar(carregar), 250);
+          } }),
+        h('select', { 'aria-label': 'Status', onchange: (e) => { filtro = e.target.value; pagina = 0; tentar(carregar); } },
           h('option', { value: '' }, 'Todos os status'),
           Object.entries(STATUS).map(([v, t]) => h('option', { value: v, selected: v === filtro }, t)))),
       area),
@@ -271,10 +342,10 @@ async function produtos() {
     [['quantidade', 'Quantidade', { type: 'number', min: '1', required: true }]],
     (d) => api(`/produtos/${p.id}/repor`, 'POST', { quantidade: Number(d.quantidade) }));
   return [
-    topo('Produtos', 'Catálogo e estoque', h('button', { onclick: () => editar() }, 'Novo produto')),
+    topo('Produtos', 'Catálogo e estoque', ehAdmin() && h('button', { onclick: () => editar() }, 'Novo produto')),
     cartao(null, tabela(['Produto', 'Categoria', 'Preço', 'Estoque', 'Situação', ''], lista.map((p) => [
       p.nome, p.categoria, dinheiro(p.preco), String(p.estoque), p.ativo ? 'Ativo' : 'Inativo',
-      h('div', { class: 'linha' },
+      ehAdmin() && h('div', { class: 'linha' },
         h('button', { class: 'sec', onclick: () => editar(p) }, 'Editar'),
         h('button', { class: 'sec', onclick: () => repor(p) }, 'Repor')),
     ]))),
@@ -297,10 +368,10 @@ async function clientes() {
     [['valor', 'Valor (R$)', { type: 'number', step: '0.01', min: '0.01', required: true }]],
     (d) => api(`/clientes/${c.id}/credito`, 'POST', { valor: Number(d.valor) }));
   return [
-    topo('Clientes', 'Cadastro e crédito', h('button', { onclick: () => editar() }, 'Novo cliente')),
+    topo('Clientes', 'Cadastro e crédito', ehAdmin() && h('button', { onclick: () => editar() }, 'Novo cliente')),
     cartao(null, tabela(['Nome', 'E-mail', 'Crédito', 'Notificações', ''], lista.map((c) => [
       c.nome, c.email, dinheiro(c.credito), c.preferenciasNotificacao.join(', ') || '—',
-      h('div', { class: 'linha' },
+      ehAdmin() && h('div', { class: 'linha' },
         h('button', { class: 'sec', onclick: () => editar(c) }, 'Editar'),
         h('button', { class: 'sec', onclick: () => recarregar(c) }, 'Recarregar')),
     ]))),
@@ -316,7 +387,7 @@ async function cupons() {
     ['valor', 'Valor (% ou R$; ignorado em frete grátis)', { type: 'number', step: '0.01', min: '0' }],
   ], (d) => api('/cupons', 'POST', { ...d, valor: Number(d.valor || 0) }));
   return [
-    topo('Cupons', 'Descontos aplicados no carrinho', h('button', { onclick: criar }, 'Novo cupom')),
+    topo('Cupons', 'Descontos aplicados no carrinho', ehAdmin() && h('button', { onclick: criar }, 'Novo cupom')),
     cartao(null, tabela(['Código', 'Tipo', 'Desconto'], lista.map((c) => [h('b', {}, c.codigo), tipos[c.tipo],
       c.tipo === 'PERCENTUAL' ? `${c.valor}%` : c.tipo === 'VALOR_FIXO' ? dinheiro(c.valor) : 'Frete zerado']))),
   ];
@@ -378,14 +449,34 @@ async function assistente() {
   ];
 }
 
+async function usuarios() {
+  const lista = await api('/usuarios');
+  const perfis = { OPERADOR: 'Operador', ADMIN: 'Administrador' };
+  const criar = () => formulario('Novo usuário', [
+    ['login', 'Login', { required: true, pattern: '[A-Za-z0-9._\\-]{3,40}', autocomplete: 'off' }],
+    ['senha', 'Senha (mínimo 8)', { type: 'password', required: true, minlength: 8, autocomplete: 'new-password' }],
+    ['papel', 'Perfil', {}, Object.entries(perfis)],
+  ], (d) => api('/usuarios', 'POST', d));
+  return [
+    topo('Usuários', 'Operadores cuidam dos pedidos; administradores também mudam cadastros',
+      h('button', { onclick: criar }, 'Novo usuário')),
+    cartao(null, tabela(['Login', 'Perfil'], lista.map((u) => [u.login, perfis[u.papel]]))),
+  ];
+}
+
 /* ---------- Navegação e tema ---------- */
 
-const TELAS = { painel, pedidos, novo, produtos, clientes, cupons, notificacoes, assistente };
+const TELAS = { painel, pedidos, novo, produtos, clientes, cupons, notificacoes, assistente, usuarios };
 let navegacao = 0;
 
 async function desenhar() {
-  const rota = location.hash.slice(1) in TELAS ? location.hash.slice(1) : 'painel';
   const minha = ++navegacao;
+  document.body.classList.toggle('deslogado', !sessao);
+  if (!sessao) return tela.replaceChildren(telaLogin());
+  $('#quem').textContent = `${sessao.login} · ${ehAdmin() ? 'administrador' : 'operador'}`;
+  $('nav a[href="#usuarios"]').hidden = !ehAdmin();
+  let rota = location.hash.slice(1) in TELAS ? location.hash.slice(1) : 'painel';
+  if (rota === 'usuarios' && !ehAdmin()) rota = 'painel';
   document.querySelectorAll('nav a').forEach((a) =>
     a.toggleAttribute('aria-current', a.hash === '#' + rota));
   try {
@@ -404,5 +495,6 @@ let salvo;
 try { salvo = localStorage.getItem('tema'); } catch { /* armazenamento bloqueado */ }
 tema(salvo || (matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro'));
 $('#tema').onclick = () => tema(document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro');
+$('#sair').onclick = sair;
 addEventListener('hashchange', () => { modal.close(); desenhar(); });
 desenhar();
