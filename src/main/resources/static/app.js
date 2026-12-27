@@ -422,12 +422,14 @@ async function assistente() {
     if (!texto.trim()) return;
     falas.push({ eu: true, texto });
     entrada.value = '';
+    const espera = { eu: false, texto: 'Pensando…' };
+    falas.push(espera);
     pintar();
     try {
       const r = await api('/assistente', 'POST', { texto, clienteId: Number(clienteConversa) || null });
-      falas.push({ texto: r.mensagem });
+      espera.texto = r.mensagem;
     } catch (e) {
-      falas.push({ texto: e.message });
+      espera.texto = e.message;
     }
     pintar();
   }
