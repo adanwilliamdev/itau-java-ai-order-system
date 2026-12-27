@@ -1,18 +1,25 @@
 package com.itau.order.strategy;
 
+import com.itau.order.enums.TipoFrete;
 import com.itau.order.model.Pedido;
 import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
 
 @Component
 public class RetiradaLojaStrategy implements CalculoFreteStrategy {
     @Override
-    public Double calcular(Pedido pedido) {
-        System.out.println("🏪 Retirada na Loja - Frete grátis");
-        return 0.0;
+    public TipoFrete getTipo() {
+        return TipoFrete.RETIRADA_LOJA;
+    }
+
+    @Override
+    public BigDecimal calcular(Pedido pedido) {
+        return BigDecimal.ZERO.setScale(2);
     }
 
     @Override
     public String getDescricao() {
-        return "Retirada na Loja - Sem custo de frete";
+        return "Retire na loja, sem custo";
     }
 }
