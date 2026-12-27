@@ -21,4 +21,10 @@ public class ApiExceptionHandler {
     public ProblemDetail conflito(IllegalStateException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
     }
+
+    @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class)
+    public ProblemDetail concorrencia(org.springframework.dao.OptimisticLockingFailureException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "O registro mudou enquanto você editava. Tente novamente.");
+    }
 }
