@@ -27,9 +27,14 @@ public class PedidoController {
     }
 
     @GetMapping
-    public List<PedidoView> listar(@RequestParam(name = "status", required = false) StatusPedido status,
-                                   @RequestParam(name = "clienteId", required = false) Long clienteId) {
-        return service.listar(status, clienteId).stream().map(PedidoView::de).toList();
+    public Pagina<PedidoView> listar(@RequestParam(name = "status", required = false) StatusPedido status,
+                                     @RequestParam(name = "clienteId", required = false) Long clienteId,
+                                     @RequestParam(name = "busca", required = false) String busca,
+                                     @RequestParam(name = "pagina", defaultValue = "0") int pagina,
+                                     @RequestParam(name = "tamanho", defaultValue = "10") int tamanho) {
+        var r = service.paginar(status, clienteId, busca, pagina, tamanho);
+        return new Pagina<>(r.getContent().stream().map(PedidoView::de).toList(), r.getNumber(),
+                r.getSize(), r.getTotalElements(), r.getTotalPages());
     }
 
     @GetMapping("/{id}")
