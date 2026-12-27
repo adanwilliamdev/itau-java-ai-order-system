@@ -4,9 +4,10 @@ import com.itau.order.dto.Dtos.*;
 import com.itau.order.repository.EventoRepository;
 import com.itau.order.service.AssistenteService;
 import com.itau.order.service.RelatorioService;
-import org.springframework.http.ResponseEntity;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -38,10 +39,9 @@ public class PainelController {
     }
 
     @GetMapping("/relatorios/pedidos.csv")
-    public ResponseEntity<String> exportar() {
-        return ResponseEntity.ok()
-                .header("Content-Type", "text/csv; charset=UTF-8")
-                .header("Content-Disposition", "attachment; filename=pedidos.csv")
-                .body("\uFEFF" + relatorios.csv());
+    public void exportar(HttpServletResponse resposta) throws IOException {
+        resposta.setContentType("text/csv; charset=UTF-8");
+        resposta.setHeader("Content-Disposition", "attachment; filename=pedidos.csv");
+        relatorios.csv(resposta.getWriter());
     }
 }
