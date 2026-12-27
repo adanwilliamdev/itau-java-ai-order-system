@@ -1,6 +1,6 @@
 # Central de Pedidos
 
-Sistema de pedidos em Java 17 e Spring Boot 3.2 com painel web, criado para estudar padrões de projeto
+Sistema de pedidos em Java 17 e Spring Boot 4.2 com painel web, criado para estudar padrões de projeto
 (desafio DIO / Itaú Java AI). Projeto de estudo, sem vínculo oficial com o banco.
 
 ![Painel](docs/prints/painel.png)
@@ -18,6 +18,8 @@ Os prints são gerados pelo workflow `Prints do README`, com a aplicação rodan
 
 ## Funcionalidades
 - Login com JWT e dois perfis (administrador e operador)
+- Auditoria de cancelamentos, créditos e mudanças em usuários; redefinição de senha pelo administrador
+- Health check em `/actuator/health`
 - Bloqueio após 5 tentativas de login, troca de senha, desativação de usuário e logout que invalida o token
 - PostgreSQL ou H2, com esquema versionado pelo Flyway
 - Painel com receita, ticket médio, gráfico de 7 dias, mais vendidos e estoque baixo, somados no banco
@@ -31,7 +33,7 @@ Os prints são gerados pelo workflow `Prints do README`, com a aplicação rodan
 ## Como executar
 **Local (H2, sem instalar banco):**
 ```bash
-mvn test
+mvn verify           # com Docker ligado, também testa em PostgreSQL
 mvn spring-boot:run     # http://localhost:8080
 ```
 No primeiro início o usuário `admin` é criado, e a senha gerada aparece no log. Para escolher a senha,
@@ -42,6 +44,12 @@ defina `ADMIN_PASSWORD`. Sem `JWT_SECRET`, os logins caem a cada reinício.
 cp .env.example .env    # troque os três valores
 docker compose up --build
 ```
+
+**Com HTTPS (servidor com domínio):**
+```bash
+DOMINIO=pedidos.exemplo.com docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+```
+O Caddy obtém o certificado sozinho. O domínio precisa apontar para o servidor, com as portas 80 e 443 abertas.
 
 > Vinha da versão 2.0? Apague a pasta `data/`: o banco antigo não foi criado pelo Flyway.
 
@@ -88,14 +96,14 @@ Envie `Authorization: Bearer <token>`. No Swagger, use o botão **Authorize**.
 | GET, POST | `/api/usuarios` |
 | PUT | `/api/usuarios/{id}/ativo`, `/api/auth/senha` |
 | POST | `/api/auth/logout` |
+| PUT | `/api/usuarios/{id}/senha` |
+| GET | `/api/auditoria`, `/actuator/health` |
 
 ## Mudanças da versão 2.0
 - O crédito é debitado no pagamento, não na criação do pedido
 - `/api/voz` (comando pelo nome do arquivo) foi substituído por `/api/assistente`
 
 ## Limitações e próximos passos
-- Sem HTTPS próprio: para publicar, coloque atrás de um proxy com TLS e ajuste o endereço do cliente
-  (`server.forward-headers-strategy`), senão o bloqueio de login enxerga só o proxy
 - O bloqueio de login fica em memória: zera ao reiniciar e não vale entre várias instâncias
-- Não há redefinição de senha esquecida
-- O assistente ainda carrega todos os pedidos em memória ao listá-los
+- Esqueceu a senha: outro administrador redefine. Com um único administrador, não há recuperação pela tela
+- A auditoria cobre cancelamentos, créditos e usuários; alterações de produtos e cupons não são registradas

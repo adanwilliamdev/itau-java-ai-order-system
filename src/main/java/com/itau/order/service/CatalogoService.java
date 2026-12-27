@@ -25,7 +25,11 @@ public class CatalogoService {
     private final ClienteRepository clientes;
     private final CupomRepository cupons;
 
-    public CatalogoService(ProdutoRepository produtos, ClienteRepository clientes, CupomRepository cupons) {
+    private final AuditoriaService auditoria;
+
+    public CatalogoService(ProdutoRepository produtos, ClienteRepository clientes, CupomRepository cupons,
+                           AuditoriaService auditoria) {
+        this.auditoria = auditoria;
         this.produtos = produtos;
         this.clientes = clientes;
         this.cupons = cupons;
@@ -82,13 +86,19 @@ public class CatalogoService {
             canais.addAll(form.preferenciasNotificacao());
         }
         cliente.setPreferenciasNotificacao(canais);
-        return clientes.save(cliente);
+        var salvo = clientes.save(cliente);
+        if (id == null && salvo.getCredito().signum() > 0) {
+            auditoria.registrar("Crédito inicial", salvo.getNome() + ": R$ " + salvo.getCredito());
+        }
+        return salvo;
     }
 
     public Cliente recarregar(Long id, BigDecimal valor) {
         exigir(valido(valor) && valor.signum() > 0, "Valor da recarga deve ser maior que zero");
         var cliente = cliente(id);
-        cliente.setCredito(cliente.getCredito().add(valor.setScale(2, RoundingMode.HALF_UP)));
+        var recarga = valor.setScale(2, RoundingMode.HALF_UP);
+        cliente.setCredito(cliente.getCredito().add(recarga));
+        auditoria.registrar("Crédito adicionado", cliente.getNome() + ": R$ " + recarga);
         return clientes.save(cliente);
     }
 

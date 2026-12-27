@@ -33,11 +33,13 @@ public class PedidoService {
     private final List<CalculoFreteStrategy> estrategias;
     private final List<ObservadorPedido> observadores;
     private final ValidadorPedido validador;
+    private final AuditoriaService auditoria;
 
     public PedidoService(PedidoRepository pedidos, ProdutoRepository produtos, ClienteRepository clientes,
                          CupomRepository cupons, EventoRepository eventos,
                          List<CalculoFreteStrategy> estrategias, List<ObservadorPedido> observadores,
-                         ValidadorPedido validador) {
+                         ValidadorPedido validador, AuditoriaService auditoria) {
+        this.auditoria = auditoria;
         this.pedidos = pedidos;
         this.produtos = produtos;
         this.clientes = clientes;
@@ -102,6 +104,8 @@ public class PedidoService {
         }
         pedidos.save(pedido);
         registrar(pedido, estorno ? "Pedido cancelado e valor estornado" : "Pedido cancelado");
+        auditoria.registrar("Pedido cancelado", "#" + pedido.getId()
+                + (estorno ? " com estorno de R$ " + pedido.getValorTotal() : ""));
         return pedido;
     }
 
@@ -109,14 +113,6 @@ public class PedidoService {
     public Pedido buscar(Long id) {
         return pedidos.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Pedido não encontrado: " + id));
-    }
-
-    @Transactional(readOnly = true)
-    public List<Pedido> listar(StatusPedido status, Long clienteId) {
-        return pedidos.findAllByOrderByIdDesc().stream()
-                .filter(p -> status == null || p.getStatus() == status)
-                .filter(p -> clienteId == null || p.getCliente().getId().equals(clienteId))
-                .toList();
     }
 
     @Transactional(readOnly = true)

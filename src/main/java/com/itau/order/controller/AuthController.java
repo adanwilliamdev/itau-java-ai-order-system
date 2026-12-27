@@ -34,6 +34,12 @@ public class AuthController {
         return service.trocarSenha(quem.getName(), dados);
     }
 
+    @PutMapping("/usuarios/{id}/senha")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void redefinirSenha(@PathVariable("id") Long id, @RequestBody NovaSenha dados, Authentication quem) {
+        service.redefinirSenha(id, dados.novaSenha(), quem.getName());
+    }
+
     @PutMapping("/usuarios/{id}/ativo")
     public UsuarioView definirAtivo(@PathVariable("id") Long id, @RequestBody Situacao dados, Authentication quem) {
         return UsuarioView.de(service.definirAtivo(id, dados.ativo(), quem.getName()));

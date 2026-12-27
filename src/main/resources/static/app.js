@@ -463,20 +463,34 @@ async function usuarios() {
     ['senha', 'Senha (mínimo 8)', { type: 'password', required: true, minlength: 8, autocomplete: 'new-password' }],
     ['papel', 'Perfil', {}, Object.entries(perfis)],
   ], (d) => api('/usuarios', 'POST', d));
+  const redefinir = (u) => formulario(`Nova senha para ${u.login}`, [
+    ['novaSenha', 'Senha (mínimo 8)', { type: 'password', required: true, minlength: 8, autocomplete: 'new-password' }],
+  ], (d) => api(`/usuarios/${u.id}/senha`, 'PUT', d));
   return [
     topo('Usuários', 'Operadores cuidam dos pedidos; administradores também mudam cadastros',
       h('button', { onclick: criar }, 'Novo usuário')),
     cartao(null, tabela(['Login', 'Perfil', 'Situação', ''], lista.map((u) => [
       u.login, perfis[u.papel], u.ativo ? 'Ativo' : 'Desativado',
-      u.login !== sessao.login && h('button', { class: u.ativo ? 'perigo' : 'sec', onclick: () => alternar(u) },
-        u.ativo ? 'Desativar' : 'Reativar'),
+      u.login !== sessao.login && h('div', { class: 'linha' },
+        h('button', { class: 'sec', onclick: () => redefinir(u) }, 'Redefinir senha'),
+        h('button', { class: u.ativo ? 'perigo' : 'sec', onclick: () => alternar(u) },
+          u.ativo ? 'Desativar' : 'Reativar')),
     ]))),
+  ];
+}
+
+async function auditoria() {
+  const lista = await api('/auditoria');
+  return [
+    topo('Auditoria', 'As 100 ações mais recentes sobre pedidos, crédito e usuários'),
+    cartao(null, tabela(['Quando', 'Quem', 'Ação', 'Sobre'], lista.map((a) =>
+      [dataHora(a.quando), a.quem, a.acao, a.alvo]))),
   ];
 }
 
 /* ---------- Navegação e tema ---------- */
 
-const TELAS = { painel, pedidos, novo, produtos, clientes, cupons, notificacoes, assistente, usuarios };
+const TELAS = { painel, pedidos, novo, produtos, clientes, cupons, notificacoes, assistente, usuarios, auditoria };
 let navegacao = 0;
 
 async function desenhar() {
@@ -484,9 +498,9 @@ async function desenhar() {
   document.body.classList.toggle('deslogado', !sessao);
   if (!sessao) return tela.replaceChildren(telaLogin());
   $('#quem').textContent = `${sessao.login} · ${ehAdmin() ? 'administrador' : 'operador'}`;
-  $('nav a[href="#usuarios"]').hidden = !ehAdmin();
+  document.querySelectorAll('nav a[href="#usuarios"], nav a[href="#auditoria"]').forEach((a) => (a.hidden = !ehAdmin()));
   let rota = location.hash.slice(1) in TELAS ? location.hash.slice(1) : 'painel';
-  if (rota === 'usuarios' && !ehAdmin()) rota = 'painel';
+  if (['usuarios', 'auditoria'].includes(rota) && !ehAdmin()) rota = 'painel';
   document.querySelectorAll('nav a').forEach((a) =>
     a.toggleAttribute('aria-current', a.hash === '#' + rota));
   try {

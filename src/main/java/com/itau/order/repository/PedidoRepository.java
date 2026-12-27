@@ -17,8 +17,6 @@ import java.util.Collection;
 import java.util.List;
 
 public interface PedidoRepository extends JpaRepository<Pedido, Long> {
-    List<Pedido> findAllByOrderByIdDesc();
-
     /** Sem parâmetros nulos: o PostgreSQL não consegue inferir o tipo de um null solto. */
     @Query("select p from Pedido p where p.status in :status "
             + "and p.cliente.id between :clienteDe and :clienteAte "

@@ -3,6 +3,7 @@ package com.itau.order.controller;
 import com.itau.order.dto.Dtos.*;
 import com.itau.order.repository.EventoRepository;
 import com.itau.order.service.AssistenteService;
+import com.itau.order.service.AuditoriaService;
 import com.itau.order.service.RelatorioService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.*;
@@ -17,10 +18,19 @@ public class PainelController {
     private final AssistenteService assistente;
     private final EventoRepository eventos;
 
-    public PainelController(RelatorioService relatorios, AssistenteService assistente, EventoRepository eventos) {
+    private final AuditoriaService auditoria;
+
+    public PainelController(RelatorioService relatorios, AssistenteService assistente, EventoRepository eventos,
+                            AuditoriaService auditoria) {
+        this.auditoria = auditoria;
         this.relatorios = relatorios;
         this.assistente = assistente;
         this.eventos = eventos;
+    }
+
+    @GetMapping("/auditoria")
+    public List<AuditoriaView> auditoria() {
+        return auditoria.recentes().stream().map(AuditoriaView::de).toList();
     }
 
     @GetMapping("/dashboard")

@@ -1,0 +1,20 @@
+# HTTPS com certificado automático. Exige um domínio apontando para o servidor e as portas 80 e 443.
+# DOMINIO=pedidos.exemplo.com docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+services:
+  app:
+    environment:
+      # Usa o endereço real do cliente enviado pelo proxy (o bloqueio de login depende disso)
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+  proxy:
+    image: caddy:2-alpine
+    command: caddy reverse-proxy --from ${DOMINIO:?defina DOMINIO} --to app:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+    depends_on:
+      app:
+        condition: service_healthy
+volumes:
+  caddy_data:

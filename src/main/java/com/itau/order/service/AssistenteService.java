@@ -2,6 +2,7 @@ package com.itau.order.service;
 
 import com.itau.order.dto.Dtos.*;
 import com.itau.order.enums.StatusPedido;
+import com.itau.order.repository.ProdutoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,7 +22,10 @@ public class AssistenteService {
     private final PedidoService pedidos;
     private final CatalogoService catalogo;
 
-    public AssistenteService(PedidoService pedidos, CatalogoService catalogo) {
+    private final ProdutoRepository produtos;
+
+    public AssistenteService(PedidoService pedidos, CatalogoService catalogo, ProdutoRepository produtos) {
+        this.produtos = produtos;
         this.pedidos = pedidos;
         this.catalogo = catalogo;
     }
@@ -48,8 +52,7 @@ public class AssistenteService {
             return new Resposta("SALDO", c.getNome() + " tem R$ " + c.getCredito() + " de crédito.");
         }
         if (texto.contains("estoque")) {
-            var baixo = catalogo.produtos().stream()
-                    .filter(p -> p.isAtivo() && p.getEstoque() <= 5)
+            var baixo = produtos.findByAtivoTrueAndEstoqueLessThanEqualOrderById(5).stream()
                     .map(p -> p.getNome() + " (" + p.getEstoque() + ")")
                     .collect(Collectors.joining(", "));
             return new Resposta("ESTOQUE_BAIXO",
@@ -57,12 +60,12 @@ public class AssistenteService {
         }
         if (texto.contains("pedidos")) {
             var status = texto.contains("pendente") ? StatusPedido.PENDENTE : null;
-            var lista = pedidos.listar(status, pergunta.clienteId());
-            var resumo = lista.stream().limit(5)
+            var recentes = pedidos.paginar(status, pergunta.clienteId(), null, 0, 5);
+            var resumo = recentes.getContent().stream()
                     .map(p -> "#" + p.getId() + " " + p.getStatus().getDescricao())
                     .collect(Collectors.joining("; "));
-            return new Resposta("LISTAR_PEDIDOS", lista.isEmpty() ? "Nenhum pedido encontrado."
-                    : lista.size() + " pedido(s). Mais recentes: " + resumo + ".");
+            return new Resposta("LISTAR_PEDIDOS", recentes.isEmpty() ? "Nenhum pedido encontrado."
+                    : recentes.getTotalElements() + " pedido(s). Mais recentes: " + resumo + ".");
         }
         return new Resposta("AJUDA",
                 "Tente: \"status do pedido 3\", \"qual o saldo?\", \"pedidos pendentes\" ou \"estoque baixo\".");

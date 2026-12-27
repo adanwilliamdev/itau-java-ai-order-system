@@ -21,7 +21,7 @@ jobs:
       ADMIN_PASSWORD: senha-do-ci-123
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose up -d --build
+      - run: docker compose up -d --build --wait
       - name: Login na API rodando com PostgreSQL
         run: |
           TOKEN=$(curl --fail --retry 30 --retry-delay 3 --retry-all-errors \

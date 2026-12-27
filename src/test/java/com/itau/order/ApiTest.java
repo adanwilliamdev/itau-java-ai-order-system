@@ -3,12 +3,13 @@ package com.itau.order;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.nio.charset.StandardCharsets;
 
@@ -189,5 +190,60 @@ class ApiTest {
         assertTrue(linhas[0].endsWith("id;data;cliente;status;frete;cupom;total"));
         assertTrue(linhas[1].startsWith("4;"));
         assertTrue(linhas[1].contains("\"Maria Souza\";PENDENTE;ECONOMICO;;"));
+    }
+
+    private ResultActions enviar(MockHttpServletRequestBuilder pedido, String token, String corpo) throws Exception {
+        return mvc.perform(pedido.header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(corpo));
+    }
+
+    @Test
+    void healthEPublico() throws Exception {
+        mvc.perform(get("/actuator/health")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
+    void adminRedefineSenhaELiberaBloqueio() throws Exception {
+        var admin = admin();
+        long id = criarOperador(admin);
+        var antigo = entrar("caixa", "senha-do-caixa");
+        for (int i = 0; i < 5; i++) {
+            login("caixa", "errada").andExpect(status().isUnauthorized());
+        }
+        var nova = "{\"novaSenha\":\"senha-nova-123\"}";
+
+        enviar(put("/api/usuarios/" + id + "/senha"), antigo, nova).andExpect(status().isForbidden());
+        enviar(put("/api/usuarios/1/senha"), admin, nova).andExpect(status().isConflict());
+        enviar(put("/api/usuarios/" + id + "/senha"), admin, nova).andExpect(status().isNoContent());
+
+        pedidos(antigo).andExpect(status().isUnauthorized());
+        login("caixa", "senha-nova-123").andExpect(status().isOk());
+    }
+
+    @Test
+    void auditaCancelamentoECredito() throws Exception {
+        var admin = admin();
+        mvc.perform(get("/api/auditoria").header("Authorization", admin))
+                .andExpect(jsonPath("$.length()").value(0));
+
+        enviar(post("/api/clientes/1/credito"), admin, "{\"valor\":10}").andExpect(status().isOk());
+        enviar(put("/api/pedidos/4/cancelar"), admin, "").andExpect(status().isOk());
+
+        mvc.perform(get("/api/auditoria").header("Authorization", admin))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].acao").value("Pedido cancelado"))
+                .andExpect(jsonPath("$[0].quem").value("admin"))
+                .andExpect(jsonPath("$[1].acao").value("Crédito adicionado"));
+
+        criarOperador(admin);
+        mvc.perform(get("/api/auditoria").header("Authorization", entrar("caixa", "senha-do-caixa")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void assistenteContaPedidos() throws Exception {
+        enviar(post("/api/assistente"), admin(), "{\"texto\":\"pedidos\",\"clienteId\":2}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensagem").value(org.hamcrest.Matchers.startsWith("2 pedido(s)")));
     }
 }

@@ -95,6 +95,12 @@ public final class Dtos {
     public record UsuarioForm(String login, String senha, Papel papel) {}
     public record TrocaSenha(String senhaAtual, String novaSenha) {}
     public record Situacao(Boolean ativo) {}
+    public record NovaSenha(String novaSenha) {}
+    public record AuditoriaView(LocalDateTime quando, String quem, String acao, String alvo) {
+        public static AuditoriaView de(Auditoria a) {
+            return new AuditoriaView(a.getQuando(), a.getQuem(), a.getAcao(), a.getAlvo());
+        }
+    }
     public record UsuarioView(Long id, String login, Papel papel, boolean ativo) {
         public static UsuarioView de(Usuario u) {
             return new UsuarioView(u.getId(), u.getLogin(), u.getPapel(), u.isAtivo());

@@ -35,8 +35,6 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 
-import static org.springframework.security.web.util.matcher.AntPathRequestMatcher.antMatcher;
-
 @Configuration
 @OpenAPIDefinition(security = @SecurityRequirement(name = "bearer"))
 @SecurityScheme(name = "bearer", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
@@ -57,17 +55,18 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .headers(h -> h.frameOptions(f -> f.sameOrigin()))
             .authorizeHttpRequests(a -> {
-                a.requestMatchers(antMatcher("/"), antMatcher("/index.html"), antMatcher("/app.js"),
-                        antMatcher("/app.css"), antMatcher("/error"), antMatcher("/swagger-ui.html"),
-                        antMatcher("/swagger-ui/**"), antMatcher("/api-docs/**"),
-                        antMatcher(HttpMethod.POST, "/api/auth/login")).permitAll();
+                a.requestMatchers("/", "/index.html", "/app.js",
+                        "/app.css", "/error", "/swagger-ui.html",
+                        "/swagger-ui/**", "/api-docs/**").permitAll();
+                a.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll();
+                a.requestMatchers("/actuator/health", "/actuator/health/**").permitAll();
                 if (consoleH2) {
-                    a.requestMatchers(antMatcher("/h2-console/**")).permitAll();
+                    a.requestMatchers("/h2-console/**").permitAll();
                 }
-                a.requestMatchers(antMatcher("/api/usuarios/**")).hasRole("ADMIN");
+                a.requestMatchers("/api/usuarios/**", "/api/auditoria").hasRole("ADMIN");
                 for (var rota : new String[]{"/api/produtos/**", "/api/clientes/**", "/api/cupons/**"}) {
-                    a.requestMatchers(antMatcher(HttpMethod.POST, rota), antMatcher(HttpMethod.PUT, rota))
-                            .hasRole("ADMIN");
+                    a.requestMatchers(HttpMethod.POST, rota).hasRole("ADMIN");
+                    a.requestMatchers(HttpMethod.PUT, rota).hasRole("ADMIN");
                 }
                 a.anyRequest().authenticated();
             })

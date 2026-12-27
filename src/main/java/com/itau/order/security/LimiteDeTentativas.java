@@ -42,4 +42,8 @@ public class LimiteDeTentativas {
     public synchronized void acertou(String chave) {
         registros.remove(chave);
     }
+
+    public synchronized void liberar(String prefixo) {
+        registros.keySet().removeIf(chave -> chave.startsWith(prefixo));
+    }
 }

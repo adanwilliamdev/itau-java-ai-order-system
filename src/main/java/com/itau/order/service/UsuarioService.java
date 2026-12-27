@@ -22,9 +22,11 @@ public class UsuarioService {
     private final TokenService tokens;
 
     private final LimiteDeTentativas limite;
+    private final AuditoriaService auditoria;
 
     public UsuarioService(UsuarioRepository usuarios, PasswordEncoder encoder, TokenService tokens,
-                          LimiteDeTentativas limite) {
+                          LimiteDeTentativas limite, AuditoriaService auditoria) {
+        this.auditoria = auditoria;
         this.limite = limite;
         this.usuarios = usuarios;
         this.encoder = encoder;
@@ -74,6 +76,7 @@ public class UsuarioService {
         }
         usuario.setSenhaHash(encoder.encode(dados.novaSenha()));
         usuario.encerrarSessoes();
+        auditoria.registrar("Senha trocada", login);
         return tokens.emitir(usuario);
     }
 
@@ -89,6 +92,7 @@ public class UsuarioService {
         if (usuario.isAtivo() != ativo) {
             usuario.setAtivo(ativo);
             usuario.encerrarSessoes();
+            auditoria.registrar(ativo ? "Usuário reativado" : "Usuário desativado", usuario.getLogin());
         }
         return usuario;
     }
@@ -109,7 +113,9 @@ public class UsuarioService {
         usuario.setLogin(login);
         usuario.setSenhaHash(encoder.encode(form.senha()));
         usuario.setPapel(form.papel());
-        return usuarios.save(usuario);
+        var salvo = usuarios.save(usuario);
+        auditoria.registrar("Usuário criado", login + " (" + form.papel() + ")");
+        return salvo;
     }
 
     @Transactional(readOnly = true)
@@ -120,6 +126,20 @@ public class UsuarioService {
     @Transactional(readOnly = true)
     public boolean vazio() {
         return usuarios.findAll().isEmpty();
+    }
+
+    /** Para quem esqueceu a senha. A própria senha só muda informando a atual. */
+    public void redefinirSenha(Long id, String novaSenha, String quemPede) {
+        var usuario = usuarios.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Usuário não encontrado"));
+        if (usuario.getLogin().equals(quemPede)) {
+            throw new IllegalStateException("Para a sua própria senha, use \"Trocar senha\"");
+        }
+        validarSenha(novaSenha);
+        usuario.setSenhaHash(encoder.encode(novaSenha));
+        usuario.encerrarSessoes();
+        limite.liberar("login:" + usuario.getLogin() + "@");
+        auditoria.registrar("Senha redefinida", usuario.getLogin());
     }
 
     private Usuario porLogin(String login) {
