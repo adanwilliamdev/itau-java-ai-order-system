@@ -17,7 +17,6 @@ public class ValidadorChainConfig {
         validadorEstoque.setProximo(validadorPagamento);
         validadorPagamento.setProximo(validadorFrete);
         
-        System.out.println("✅ Chain configurada: Estoque → Pagamento → Frete");
         return validadorEstoque;
     }
 }
