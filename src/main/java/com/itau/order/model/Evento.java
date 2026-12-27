@@ -3,6 +3,8 @@ package com.itau.order.model;
 import java.time.LocalDateTime;
 import com.itau.order.enums.StatusPedido;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 public class Evento {
@@ -13,6 +15,7 @@ public class Evento {
     private Long pedidoId;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     private StatusPedido status;
 
     private String canal;
