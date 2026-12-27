@@ -8,12 +8,16 @@ import com.itau.order.model.*;
 import com.itau.order.observer.ObservadorPedido;
 import com.itau.order.repository.*;
 import com.itau.order.strategy.CalculoFreteStrategy;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -113,6 +117,21 @@ public class PedidoService {
                 .filter(p -> status == null || p.getStatus() == status)
                 .filter(p -> clienteId == null || p.getCliente().getId().equals(clienteId))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Pedido> paginar(StatusPedido status, Long clienteId, String busca, int pagina, int tamanho) {
+        if (pagina < 0 || tamanho < 1 || tamanho > 100) {
+            throw new IllegalArgumentException("pagina começa em 0 e tamanho vai de 1 a 100");
+        }
+        var texto = busca == null ? "" : busca.trim().toLowerCase().replace("\\", "");
+        var digitos = texto.replaceFirst("^#", "");
+        Long numero = digitos.matches("\\d{1,18}") ? Long.parseLong(digitos) : -1L;
+        return pedidos.buscar(
+                status == null ? EnumSet.allOf(StatusPedido.class) : EnumSet.of(status),
+                clienteId == null ? 0L : clienteId, clienteId == null ? Long.MAX_VALUE : clienteId,
+                "%" + texto + "%", numero,
+                PageRequest.of(pagina, tamanho, Sort.by(Sort.Direction.DESC, "id")));
     }
 
     @Transactional(readOnly = true)
