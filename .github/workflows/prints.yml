@@ -1,0 +1,35 @@
+name: Prints do README
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/main/resources/static/**', 'docs/prints.mjs', '.github/workflows/prints.yml']
+permissions:
+  contents: write
+jobs:
+  prints:
+    runs-on: ubuntu-latest
+    env:
+      DB_PASSWORD: ci-somente
+      JWT_SECRET: segredo-usado-somente-no-ci-com-32-caracteres
+      ADMIN_PASSWORD: senha-dos-prints-123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: docker compose up -d --build
+      - run: curl --fail --retry 30 --retry-delay 3 --retry-all-errors -o /dev/null http://localhost:8080
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.47.2
+          npx playwright install --with-deps chromium
+          mkdir -p docs/prints
+          node docs/prints.mjs
+      - name: Salvar no repositório
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/prints/*.png
+          git diff --cached --quiet || (git commit -m "Atualiza prints do README" && git push)
+      - if: failure()
+        run: docker compose logs
