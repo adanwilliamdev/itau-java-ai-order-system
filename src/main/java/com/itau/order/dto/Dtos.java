@@ -93,9 +93,11 @@ public final class Dtos {
     public record Login(String login, String senha) {}
     public record Sessao(String token, String login, Papel papel, long expiraEmSegundos) {}
     public record UsuarioForm(String login, String senha, Papel papel) {}
-    public record UsuarioView(Long id, String login, Papel papel) {
+    public record TrocaSenha(String senhaAtual, String novaSenha) {}
+    public record Situacao(Boolean ativo) {}
+    public record UsuarioView(Long id, String login, Papel papel, boolean ativo) {
         public static UsuarioView de(Usuario u) {
-            return new UsuarioView(u.getId(), u.getLogin(), u.getPapel());
+            return new UsuarioView(u.getId(), u.getLogin(), u.getPapel(), u.isAtivo());
         }
     }
 
