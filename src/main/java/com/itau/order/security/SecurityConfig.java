@@ -1,6 +1,7 @@
 package com.itau.order.security;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import com.itau.order.repository.UsuarioRepository;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -14,6 +15,12 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -91,8 +98,23 @@ public class SecurityConfig {
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(SecretKey chave) {
-        return NimbusJwtDecoder.withSecretKey(chave).macAlgorithm(MacAlgorithm.HS256).build();
+    public JwtDecoder jwtDecoder(SecretKey chave, UsuarioRepository usuarios) {
+        var decoder = NimbusJwtDecoder.withSecretKey(chave).macAlgorithm(MacAlgorithm.HS256).build();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefault(), sessaoAtiva(usuarios)));
+        return decoder;
+    }
+
+    /** Recusa o token de usuário desativado ou emitido antes de logout ou troca de senha. */
+    private static OAuth2TokenValidator<Jwt> sessaoAtiva(UsuarioRepository usuarios) {
+        return jwt -> {
+            boolean valida = jwt.getClaim("versao") instanceof Number versao
+                    && usuarios.findByLogin(jwt.getSubject())
+                            .filter(u -> u.isAtivo() && u.getVersaoToken() == versao.intValue())
+                            .isPresent();
+            return valida ? OAuth2TokenValidatorResult.success()
+                    : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Sessão encerrada", null));
+        };
     }
 
     @Bean
